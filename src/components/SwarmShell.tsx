@@ -9,7 +9,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { OyrenBrandLayer } from "../brand/OyrenBrand.tsx";
+import { OyrenBrandLayer, oyrenEndCardAudioVolume } from "../brand/OyrenBrand.tsx";
 import { VIDEO } from "../settings.ts";
 import { theme } from "../theme.ts";
 import { paintSwarmFrame } from "../swarm/paint.ts";
@@ -37,7 +37,7 @@ function SwarmCanvas({ slug }: { slug: SwarmSlug }) {
   useLayoutEffect(() => {
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) throw new Error("2D canvas context unavailable");
-    paintSwarmFrame(ctx, definition, trace, frame);
+    paintSwarmFrame(ctx, definition, trace, Math.min(frame, trace.totalFrames - 1));
   }, [frame, definition, trace]);
 
   return <canvas ref={canvasRef} width={VIDEO.width} height={VIDEO.height} style={{ width: "100%", height: "100%" }} />;
@@ -45,7 +45,7 @@ function SwarmCanvas({ slug }: { slug: SwarmSlug }) {
 
 /** Cyclic-chase swarm clips: the run plays out, then the winner caption holds for 3 s. */
 export function SwarmShell({ slug }: { slug: SwarmSlug }) {
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
   if (fps !== VIDEO.fps) {
     throw new Error("SwarmShell requires 60 fps");
   }
@@ -69,7 +69,10 @@ export function SwarmShell({ slug }: { slug: SwarmSlug }) {
       {ready && (
         <>
           <SwarmCanvas slug={slug} />
-          <Audio src={staticFile("generated/" + slug + ".wav")} volume={1} />
+          <Audio
+            src={staticFile("generated/" + slug + ".wav")}
+            volume={(f) => oyrenEndCardAudioVolume(f, fps, durationInFrames)}
+          />
           <OyrenBrandLayer />
         </>
       )}

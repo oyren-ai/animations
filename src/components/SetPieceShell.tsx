@@ -9,7 +9,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { OyrenBrandLayer } from "../brand/OyrenBrand.tsx";
+import { OyrenBrandLayer, oyrenEndCardAudioVolume } from "../brand/OyrenBrand.tsx";
 import { VIDEO } from "../settings.ts";
 import { theme } from "../theme.ts";
 import { getSetPiece, type SetPieceSlug } from "../setpieces/index.ts";
@@ -49,7 +49,7 @@ function SetPieceCanvas({ slug }: { slug: SetPieceSlug }) {
 
 /** Round 4 deterministic physics set pieces with the shared OyrenBrandLayer last. */
 export function SetPieceShell({ slug }: { slug: SetPieceSlug }) {
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
   if (fps !== VIDEO.fps) {
     throw new Error("SetPieceShell requires 60 fps");
   }
@@ -73,7 +73,10 @@ export function SetPieceShell({ slug }: { slug: SetPieceSlug }) {
       {ready && (
         <>
           <SetPieceCanvas slug={slug} />
-          <Audio src={staticFile("generated/" + slug + ".wav")} volume={1} />
+          <Audio
+            src={staticFile("generated/" + slug + ".wav")}
+            volume={(f) => oyrenEndCardAudioVolume(f, fps, durationInFrames)}
+          />
           <OyrenBrandLayer />
         </>
       )}

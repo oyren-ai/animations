@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { OYREN_END_CARD_FRAMES } from "../src/brand/OyrenBrand.tsx";
 import { MIDI_COMPOSITION_DEFS } from "../src/midi/compositions.tsx";
 import { parseMidi } from "../src/midi/parse.ts";
 import { MIDI_TAIL_SEC, midiAudioFile, sceneFrameCount } from "../src/midi/timeline.ts";
@@ -51,18 +52,24 @@ try {
   // Audio placed at the lead-in with sample accuracy (800 samples per frame at 48 kHz / 60 fps),
   // padded/trimmed to exact totalSamples so audio and video durations match to the frame.
   const midiBytes = readFileSync(fileURLToPath(new URL("../public/midi/" + midiFile, import.meta.url)));
-  const totalFrames = sceneFrameCount(parseMidi(midiBytes).durationSec, {
+  const sceneFrames = sceneFrameCount(parseMidi(midiBytes).durationSec, {
     fps: VIDEO.fps,
     leadFrames: def.spec.leadFrames,
     tailSec: def.spec.tailSec ?? MIDI_TAIL_SEC,
   });
+  const totalFrames = def.spec.brand === "quiet" ? sceneFrames : sceneFrames + OYREN_END_CARD_FRAMES;
   const totalSamples = Math.round((totalFrames * 48000) / VIDEO.fps);
   const delay = Math.round((def.spec.leadFrames * 48000) / VIDEO.fps) + "S";
+  const endCardStartSec = (sceneFrames / VIDEO.fps).toFixed(4);
+  const fadeFilter =
+    def.spec.brand === "quiet"
+      ? ""
+      : `,volume='if(lte(t,${endCardStartSec}),1,max(0,0.5+0.5*cos(PI*min(1,(t-${endCardStartSec})/2.0))))':eval=frame`;
   const mux = spawnSync(process.env.FFMPEG ?? "ffmpeg", [
     "-hide_banner", "-loglevel", "error", "-y", "-i", silent, "-i", wav,
-    "-filter_complex", `[1:a]adelay=${delay}|${delay},apad=whole_len=${totalSamples},atrim=end_sample=${totalSamples}[audio]`,
-    "-map", "0:v", "-map", "[audio]", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
-    "-movflags", "+faststart", muxed,
+    "-filter_complex", `[1:a]adelay=${delay}|${delay},apad=whole_len=${totalSamples},atrim=end_sample=${totalSamples}${fadeFilter}[audio]`,
+    "-map", "0:v", "-map", "[audio]", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ar", "48000",
+    "-use_editlist", "0", "-movflags", "+faststart+negative_cts_offsets", muxed,
   ], { stdio: "inherit" });
   if (mux.status !== 0) throw new Error("ffmpeg mux failed");
   copyFileSync(muxed, out);

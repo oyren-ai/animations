@@ -10,7 +10,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { VIDEO } from "../settings.ts";
-import { OyrenBrandLayer } from "../brand/OyrenBrand.tsx";
+import { OYREN_END_CARD_FRAMES, OyrenBrandLayer, oyrenEndCardAudioVolume } from "../brand/OyrenBrand.tsx";
 import { paintCarpetLoomFrame } from "../music-carpet/paint.ts";
 import { simulateCarpetLoom } from "../music-carpet/sim.ts";
 import { paintFireworkKingFrame } from "../music-fireworks/paint.ts";
@@ -53,6 +53,7 @@ function ensureMusicFontsLoaded() {
 
 function MusicCanvas({ slug }: { slug: MusicCompositionSlug }) {
   const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const fireworkSim = useMemo(
@@ -68,20 +69,22 @@ function MusicCanvas({ slug }: { slug: MusicCompositionSlug }) {
     [slug],
   );
 
+  const sceneFrame = Math.min(frame, Math.max(0, durationInFrames - OYREN_END_CARD_FRAMES - 1));
+
   useLayoutEffect(() => {
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) throw new Error("2D canvas context unavailable");
 
     if (fireworkSim) {
-      paintFireworkKingFrame(ctx, fireworkSim, frame);
+      paintFireworkKingFrame(ctx, fireworkSim, sceneFrame);
     } else if (ropeSim) {
-      paintRopeHarpFrame(ctx, ropeSim, frame);
+      paintRopeHarpFrame(ctx, ropeSim, sceneFrame);
     } else if (carpetSim) {
-      paintCarpetLoomFrame(ctx, carpetSim, frame);
+      paintCarpetLoomFrame(ctx, carpetSim, sceneFrame);
     } else if (slug === "music-carpet-loom" && carpetRegistry.paintCarpetLoom) {
-      carpetRegistry.paintCarpetLoom(ctx, frame);
+      carpetRegistry.paintCarpetLoom(ctx, sceneFrame);
     }
-  }, [frame, slug, fireworkSim, ropeSim, carpetSim]);
+  }, [sceneFrame, slug, fireworkSim, ropeSim, carpetSim]);
 
   return (
     <canvas
@@ -94,7 +97,7 @@ function MusicCanvas({ slug }: { slug: MusicCompositionSlug }) {
 }
 
 export function MusicShell({ slug }: { slug: MusicCompositionSlug }) {
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
   if (fps !== VIDEO.fps) {
     throw new Error("MusicShell requires 60 fps");
   }
@@ -118,7 +121,10 @@ export function MusicShell({ slug }: { slug: MusicCompositionSlug }) {
       {ready && (
         <>
           <MusicCanvas slug={slug} />
-          <Audio src={staticFile(`generated/${slug}.wav`)} volume={1} />
+          <Audio
+            src={staticFile(`generated/${slug}.wav`)}
+            volume={(f) => oyrenEndCardAudioVolume(f, fps, durationInFrames)}
+          />
           <OyrenBrandLayer />
         </>
       )}
