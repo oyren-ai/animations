@@ -9,6 +9,8 @@ import {
   bumblebeeWave16,
   CANON_OPENING_QUARTERS,
   CANON_PROGRESSION,
+  ENTERTAINER_OPENING_MOTIF,
+  entertainerPiano,
   FUR_ELISE_OPENING_MOTIF,
   MINUET_G_OPENING_MOTIF,
   minuetInGMarimba,
@@ -230,6 +232,21 @@ test("Toccata Opening (Bars 1-12a): verified opening + Prestissimo ending on Bar
   const finalChord = parsed.notes.filter((n) => n.timeSec >= parsed.durationSec - 2.0);
   assert.ok(finalChord.some((n) => n.pitch % 12 === 5), "Bar 12 pause has F natural (D minor)");
   assert.ok(!finalChord.some((n) => n.pitch % 12 === 6), "Bar 12 pause has no F#");
+});
+
+test("The Entertainer: Joplin 1902 2/4 intro + Theme A + repeat ending cleanly on C major", () => {
+  const parsed = parsedOf(entertainerPiano());
+  assert.deepEqual(parsed.timeSignature, { numerator: 2, denominator: 4 });
+  const rh = parsed.notes.filter((n) => n.track === 1);
+  assert.deepEqual(rh.slice(0, 12).map((n) => n.pitch), [...ENTERTAINER_OPENING_MOTIF]);
+  assert.deepEqual(parsed.tracks.slice(1).map((t) => t.programs[0]), [0, 0]);
+  assert.equal(parsed.notes.length, 647);
+  for (const n of parsed.notes) {
+    assert.ok(n.pitch >= 31 && n.pitch <= 88, `pitch ${n.pitch} outside G1..E6 grand piano compass`);
+  }
+  const finalChord = parsed.notes.filter((n) => n.timeSec >= parsed.durationSec - 1.5);
+  assert.ok(finalChord.some((n) => n.pitch === 84), "ends on C6 treble octave");
+  assert.ok(finalChord.some((n) => n.pitch === 36), "ends on C2 bass tonic");
 });
 
 test("every built-in piece is deterministic, sorted, with no gaps > 2 s and no overlaps", () => {

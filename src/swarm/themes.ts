@@ -50,7 +50,10 @@ export type SwarmIcon =
   | "butterfly"
   | "flower"
   | "clover"
-  | "bird";
+  | "bird"
+  | "brush"
+  | "eraser"
+  | "pencil";
 
 /** Conversion timbre played when this type wins a contact (see `audio.ts`). */
 export type SwarmSound = "tok" | "fwip" | "snip" | "bloop" | "ting" | "blip" | "twinkle" | "knock";
@@ -81,7 +84,8 @@ export type SwarmSlug =
   | "swarm-vault"
   | "swarm-ocean"
   | "swarm-circuits"
-  | "swarm-meadow";
+  | "swarm-meadow"
+  | "swarm-studio";
 
 export interface SwarmDefinition {
   slug: SwarmSlug;
@@ -205,6 +209,16 @@ const MEADOW_SKIN: SwarmSkin = {
     { name: "flower", caption: "FLOWER", color: "#fb7185", icon: "flower", sound: "bloop" },
     { name: "clover", caption: "CLOVER", color: "#c8ff00", icon: "clover", sound: "tok" },
     { name: "bird", caption: "BIRD", color: "#38bdf8", icon: "bird", sound: "ting" },
+  ],
+};
+
+const STUDIO_SKIN: SwarmSkin = {
+  title: "WHO WINS?",
+  rules: "brush paints eraser · eraser rubs pencil · pencil marks brush",
+  types: [
+    { name: "brush", caption: "BRUSH", color: "#38bdf8", icon: "brush", sound: "fwip" },
+    { name: "eraser", caption: "ERASER", color: "#c8ff00", icon: "eraser", sound: "blip" },
+    { name: "pencil", caption: "PENCIL", color: "#fbbf24", icon: "pencil", sound: "tok" },
   ],
 };
 
@@ -509,6 +523,35 @@ export const SWARM_DEFINITIONS: readonly SwarmDefinition[] = [
       minLeadChanges: 4,
       maxLeadChanges: 16,
       maxComebackShare: 0.1,
+    },
+  },
+  {
+    slug: "swarm-studio",
+    id: "SwarmStudio",
+    label: "Brush Eraser Pencil",
+    windowLabel: "oyren / arena · studio",
+    rootHz: 146.83,
+    skin: STUDIO_SKIN,
+    config: {
+      id: "swarm-studio",
+      // Picked via scripts/search-swarm-seed.ts over 5001..5900 (45 seeds qualify): 10 lead changes, eraser drops to 1/180 (0.6%) at 26.1 s and sweeps at 35.7 s.
+      seed: 5587,
+      count: 180,
+      types: 3,
+      rules: WEAPONS_RULES, // 0(brush) beats 1(eraser), 1(eraser) beats 2(pencil), 2(pencil) beats 0(brush)
+      radius: 25.5,
+      arena: SWARM_ARENA,
+      physics: { ...DEFAULT_SWARM_PHYSICS, speed: 69, chaseBoost: 0.17 },
+      maxPlayFrames: 52 * 60,
+      holdFrames: SWARM_HOLD_FRAMES,
+    },
+    arc: {
+      minWinSeconds: 32,
+      maxWinSeconds: 38,
+      targetWinSeconds: 35,
+      minLeadChanges: 4,
+      maxLeadChanges: 12,
+      maxComebackShare: 0.15,
     },
   },
 ];

@@ -1,5 +1,8 @@
 import { arshinMalAlan } from "./arshin.ts";
+import { buildEntertainerTracks, ENTERTAINER_OPENING_MOTIF } from "./entertainer.ts";
 import { writeMidi, type MidiTempo, type MidiWriteNote, type MidiWriteOptions, type MidiWriteTrack } from "./write.ts";
+
+export { ENTERTAINER_OPENING_MOTIF };
 
 /**
  * Three recognisable public-domain pieces authored as deterministic note data and written to
@@ -2630,6 +2633,33 @@ export function toccataOpeningOrgan(): MidiPiece {
   };
 }
 
+/**
+ * Scott Joplin — The Entertainer (1902, public domain).
+ * Transcribed bar-by-bar from Mutopia Project's 1902 original edition (Intro mm. 1-4 + Theme A
+ * mm. 5-20 + written repeat ending cleanly on Theme A's authentic C-major tonic close m. 54).
+ */
+export function entertainerPiano(): MidiPiece {
+  return {
+    file: "entertainer-concert-piano.mid",
+    title: "The Entertainer",
+    composer: "Scott Joplin",
+    credit: "Scott Joplin, The Entertainer (1902, Mutopia public domain); concert grand piano arrangement MIT",
+    options: {
+      format: 1,
+      ticksPerQuarter: 480,
+      tempos: [
+        { beat: 0, bpm: 84 },
+        { beat: 8, bpm: 86 },
+        { beat: 40, bpm: 87 },
+        { beat: 70, bpm: 78 },
+      ],
+      tracks: [...buildEntertainerTracks()],
+      title: "The Entertainer",
+      timeSignature: [2, 4],
+    },
+  };
+}
+
 /** Built-in pieces for public/midi/ and WAV generation. */
 export function builtInPieces(): MidiPiece[] {
   return [
@@ -2646,6 +2676,7 @@ export function builtInPieces(): MidiPiece[] {
     sugarPlumKalimba(),
     turkishMarchHarpsichord(),
     springConcertHarp(),
+    entertainerPiano(),
   ];
 }
 

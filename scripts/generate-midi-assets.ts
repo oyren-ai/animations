@@ -23,6 +23,7 @@ const REPO_MIDI_EXPORT_NAME: Record<string, string> = {
   "sugar-plum-kalimba.mid": "sugar-plum-kalimba.mid",
   "turkish-march-harpsichord.mid": "turkish-march-harpsichord.mid",
   "spring-concert-harp.mid": "spring-concert-harp.mid",
+  "entertainer-concert-piano.mid": "entertainer-concert-piano.mid",
 };
 
 export interface MidiAssetResult { file: string; wav: string; notes: number; durationSec: number; midiDigest: string; audioDigest: string }

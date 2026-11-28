@@ -1,6 +1,10 @@
 export interface SetPieceSpec {
   readonly id: string;
-  readonly slug: "setpiece-glass-floors" | "setpiece-hex-chain";
+  readonly slug:
+    | "setpiece-glass-floors"
+    | "setpiece-hex-chain"
+    | "setpiece-ring-escape"
+    | "setpiece-star-forge";
   readonly title: string;
   readonly questionPrefix: string;
   readonly questionHighlight: string;

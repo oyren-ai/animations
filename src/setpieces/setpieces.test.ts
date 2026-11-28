@@ -15,6 +15,18 @@ import {
   synthesizeHexChainAudio,
   TOTAL_CORES,
 } from "./hex-chain.ts";
+import {
+  getRingEscapeSpec,
+  paintRingEscapeFrame,
+  simulateRingEscape,
+  synthesizeRingEscapeAudio,
+} from "./ring-escape.ts";
+import {
+  getStarForgeSpec,
+  paintStarForgeFrame,
+  simulateStarForge,
+  synthesizeStarForgeAudio,
+} from "./star-forge.ts";
 import { SETPIECE_COMPOSITIONS } from "./index.ts";
 
 describe("Round 4 physics set pieces", () => {
@@ -63,11 +75,54 @@ describe("Round 4 physics set pieces", () => {
     }
   });
 
-  it("SETPIECE_COMPOSITIONS exports both Round 4 set pieces with unique slugs and ids", () => {
-    assert.equal(SETPIECE_COMPOSITIONS.length, 2);
+  it("SetPieceRingEscape shatters all 12 spinning rings, spawns 1 -> 25 balls, and escapes cleanly", () => {
+    const trace = simulateRingEscape();
+    const spec = getRingEscapeSpec();
+    assert.equal(spec.slug, "setpiece-ring-escape");
+    assert.equal(trace.shatterEvents.length, 12, "all 12 rings must shatter");
+    assert.ok(trace.shatterEvents[0].t <= 2.2, `Ring 1 must shatter inside hook window (got ${trace.shatterEvents[0].t}s)`);
+    assert.equal(trace.ballCounts[0], 1, "starts with 1 striker ball");
+    assert.equal(trace.ballCounts[trace.totalFrames - 1], 25, "releases 2 balls per shattered ring -> 25 balls");
+    assert.ok(trace.totalFrames >= 33 * 60 && trace.totalFrames <= 50 * 60, `duration ${trace.totalFrames / 60}s in 33..50s`);
+
+    const audio = synthesizeRingEscapeAudio(trace);
+    assert.equal(Buffer.from(audio.wav.subarray(0, 4)).toString("ascii"), "RIFF");
+    assert.ok(audio.peakDb <= -1.4 && audio.peakDb >= -12, `peak ${audio.peakDb} dBFS in healthy range`);
+    assert.ok(audio.rmsDb <= -8 && audio.rmsDb >= -26, `rms ${audio.rmsDb} dBFS in healthy range`);
+
+    const ctx = createMockCanvas().ctx;
+    for (const f of [0, 30, Math.floor(trace.payoffFrame * 0.5), trace.payoffFrame, trace.totalFrames - 1]) {
+      paintRingEscapeFrame(ctx as unknown as CanvasRenderingContext2D, trace, f);
+    }
+  });
+
+  it("SetPieceStarForge drops 64 H atoms, performs all 63 binary fusions, and ignites the STAR", () => {
+    const trace = simulateStarForge();
+    const spec = getStarForgeSpec();
+    assert.equal(spec.slug, "setpiece-star-forge");
+    assert.equal(trace.drops.length, 64, "all 64 Hydrogen atoms must inject");
+    assert.equal(trace.fusions.length, 63, "all 63 binary fusions must complete");
+    assert.ok(trace.fusions[0].t <= 2.4, `first fusion inside hook window (got ${trace.fusions[0].t}s)`);
+    assert.equal(trace.maxTierAt[trace.totalFrames - 1], 6, "reaches Tier 6 STAR");
+    assert.equal(trace.activeCountAt[trace.totalFrames - 1], 1, "ends with 1 blazing STAR");
+    assert.ok(trace.totalFrames >= 33 * 60 && trace.totalFrames <= 50 * 60, `duration ${trace.totalFrames / 60}s in 33..50s`);
+
+    const audio = synthesizeStarForgeAudio(trace);
+    assert.equal(Buffer.from(audio.wav.subarray(0, 4)).toString("ascii"), "RIFF");
+    assert.ok(audio.peakDb <= -1.4 && audio.peakDb >= -12, `peak ${audio.peakDb} dBFS in healthy range`);
+    assert.ok(audio.rmsDb <= -8 && audio.rmsDb >= -26, `rms ${audio.rmsDb} dBFS in healthy range`);
+
+    const ctx = createMockCanvas().ctx;
+    for (const f of [0, 30, Math.floor(trace.payoffFrame * 0.5), trace.payoffFrame, trace.totalFrames - 1]) {
+      paintStarForgeFrame(ctx as unknown as CanvasRenderingContext2D, trace, f);
+    }
+  });
+
+  it("SETPIECE_COMPOSITIONS exports all Round 4 and Round 5 set pieces with unique slugs and ids", () => {
+    assert.equal(SETPIECE_COMPOSITIONS.length, 4);
     assert.deepEqual(
       SETPIECE_COMPOSITIONS.map((c) => c.spec.id),
-      ["SetPieceGlassFloors", "SetPieceHexChain"],
+      ["SetPieceGlassFloors", "SetPieceHexChain", "SetPieceRingEscape", "SetPieceStarForge"],
     );
   });
 });

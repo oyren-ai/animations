@@ -1,5 +1,7 @@
 import { GLASS_FLOORS_SETPIECE } from "./glass-floors.ts";
 import { HEX_CHAIN_SETPIECE } from "./hex-chain.ts";
+import { RING_ESCAPE_SETPIECE } from "./ring-escape.ts";
+import { STAR_FORGE_SETPIECE } from "./star-forge.ts";
 import type { SetPieceModule, SetPieceSpec } from "./types.ts";
 
 export type SetPieceSlug = SetPieceSpec["slug"];
@@ -8,6 +10,8 @@ export type SetPieceSlug = SetPieceSpec["slug"];
 export const SETPIECE_COMPOSITIONS: readonly SetPieceModule<any>[] = [
   GLASS_FLOORS_SETPIECE,
   HEX_CHAIN_SETPIECE,
+  RING_ESCAPE_SETPIECE,
+  STAR_FORGE_SETPIECE,
 ];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

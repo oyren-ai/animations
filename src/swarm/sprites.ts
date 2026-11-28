@@ -1832,6 +1832,124 @@ function drawMeadowSprite(
   ctx.fill();
 }
 
+/** Non-violent creative-studio icons: Paintbrush, Artist Eraser, and Hexagonal Pencil. */
+function drawStudioSprite(
+  ctx: CanvasRenderingContext2D,
+  icon: "brush" | "eraser" | "pencil",
+  u: number,
+  color: string,
+) {
+  contactShadow(ctx, u, 0.82);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  const strokeAndFill = (path: () => void, fill: string) => {
+    path();
+    ctx.lineWidth = Math.max(2.6, u * 0.2);
+    ctx.strokeStyle = OUTLINE;
+    ctx.stroke();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+
+  if (icon === "brush") {
+    ctx.save();
+    ctx.rotate(-0.62);
+    // Tapered wooden handle
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.moveTo(-0.92 * u, -0.09 * u);
+      ctx.lineTo(-0.08 * u, -0.2 * u);
+      ctx.lineTo(-0.08 * u, 0.2 * u);
+      ctx.lineTo(-0.92 * u, 0.09 * u);
+      ctx.closePath();
+    }, "#9a5b2c");
+    // Silver metal ferrule
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.roundRect(-0.12 * u, -0.23 * u, 0.34 * u, 0.46 * u, 0.06 * u);
+    }, "#cbd5e1");
+    // Painted teardrop bristles
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.moveTo(0.2 * u, -0.22 * u);
+      ctx.bezierCurveTo(0.54 * u, -0.34 * u, 0.84 * u, -0.14 * u, 0.96 * u, 0);
+      ctx.bezierCurveTo(0.82 * u, 0.22 * u, 0.52 * u, 0.32 * u, 0.2 * u, 0.22 * u);
+      ctx.closePath();
+    }, color);
+    // Bright wet-paint highlight on bristle tip
+    ctx.fillStyle = lighten(color, 0.52);
+    ctx.beginPath();
+    ctx.ellipse(0.56 * u, -0.07 * u, 0.2 * u, 0.08 * u, -0.12, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (icon === "eraser") {
+    ctx.save();
+    ctx.rotate(-0.48);
+    // Vibrant Oyren-lime bevelled artist eraser body
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.roundRect(-0.84 * u, -0.44 * u, 1.68 * u, 0.88 * u, 0.18 * u);
+    }, color);
+    // Bright top bevel
+    ctx.fillStyle = lighten(color, 0.4);
+    ctx.beginPath();
+    ctx.roundRect(-0.74 * u, -0.36 * u, 0.96 * u, 0.26 * u, 0.1 * u);
+    ctx.fill();
+    // Crisp dark paper sleeve around the lower grip half
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.roundRect(0.04 * u, -0.46 * u, 0.82 * u, 0.92 * u, 0.14 * u);
+    }, "#1e293b");
+    // Clean white stripe on the sleeve
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0.18 * u, -0.34 * u, 0.14 * u, 0.68 * u);
+    ctx.restore();
+    return;
+  }
+
+  // pencil
+  ctx.save();
+  ctx.rotate(-0.62);
+  // Coral eraser cap
+  strokeAndFill(() => {
+    ctx.beginPath();
+    ctx.roundRect(-0.92 * u, -0.22 * u, 0.28 * u, 0.44 * u, 0.1 * u);
+  }, "#fb7185");
+  // Silver collar
+  strokeAndFill(() => {
+    ctx.beginPath();
+    ctx.roundRect(-0.7 * u, -0.23 * u, 0.18 * u, 0.46 * u, 0.04 * u);
+  }, "#e2e8f0");
+  // Amber wooden barrel
+  strokeAndFill(() => {
+    ctx.beginPath();
+    ctx.rect(-0.54 * u, -0.23 * u, 1.04 * u, 0.46 * u);
+  }, color);
+  // Crisp barrel facet highlight
+  ctx.fillStyle = lighten(color, 0.36);
+  ctx.fillRect(-0.5 * u, -0.18 * u, 0.96 * u, 0.13 * u);
+  // Sharpened cedar wood cone
+  strokeAndFill(() => {
+    ctx.beginPath();
+    ctx.moveTo(0.48 * u, -0.23 * u);
+    ctx.lineTo(0.95 * u, 0);
+    ctx.lineTo(0.48 * u, 0.23 * u);
+    ctx.closePath();
+  }, "#f3d5a5");
+  // Graphite tip
+  ctx.fillStyle = "#1e293b";
+  ctx.beginPath();
+  ctx.moveTo(0.75 * u, -0.1 * u);
+  ctx.lineTo(0.95 * u, 0);
+  ctx.lineTo(0.75 * u, 0.1 * u);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 /**
  * Draw one sprite centred at (x, y). `size` is the diameter in px; `angle`
  * sets the heading for scissors; `variant` picks a rock or paper look;
@@ -1879,6 +1997,8 @@ export function drawSprite(
     drawCircuitsSprite(ctx, icon, u, color);
   } else if (icon === "bee" || icon === "butterfly" || icon === "flower" || icon === "clover" || icon === "bird") {
     drawMeadowSprite(ctx, icon, u, color);
+  } else if (icon === "brush" || icon === "eraser" || icon === "pencil") {
+    drawStudioSprite(ctx, icon, u, color);
   } else {
     drawRivalShape(ctx, icon, u, color);
   }

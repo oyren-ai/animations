@@ -12,6 +12,7 @@ import { MIDI_MINUET_MARIMBA } from "../midi-marimba/scene.ts";
 import { MIDI_MUGHAM_NOCTURNE } from "../midi-mugham/scene.ts";
 import { MIDI_FUR_ELISE_MUSIC_BOX } from "../midi-music-box/scene.ts";
 import { MIDI_TOCCATA_ORGAN } from "../midi-organ/scene.ts";
+import { MIDI_ENTERTAINER_PIANO } from "../midi-piano/scene.ts";
 import { VIDEO } from "../settings.ts";
 
 export interface MidiCompositionDef { id: string; spec: MidiSceneSpec; defaultMidi: string }
@@ -31,6 +32,7 @@ export const MIDI_COMPOSITION_DEFS: MidiCompositionDef[] = [
   { id: "MidiSugarPlumKalimba", spec: MIDI_SUGAR_PLUM_KALIMBA, defaultMidi: "sugar-plum-kalimba.mid" },
   { id: "MidiTurkishMarchHarpsichord", spec: MIDI_TURKISH_MARCH_HARPSICHORD, defaultMidi: "turkish-march-harpsichord.mid" },
   { id: "MidiSpringHarp", spec: MIDI_SPRING_HARP, defaultMidi: "spring-concert-harp.mid" },
+  { id: "MidiEntertainerPiano", spec: MIDI_ENTERTAINER_PIANO, defaultMidi: "entertainer-concert-piano.mid" },
 ];
 
 const COMPONENTS = MIDI_COMPOSITION_DEFS.map((def) => ({
