@@ -4,7 +4,9 @@ export interface SetPieceSpec {
     | "setpiece-glass-floors"
     | "setpiece-hex-chain"
     | "setpiece-ring-escape"
-    | "setpiece-star-forge";
+    | "setpiece-star-forge"
+    | "setpiece-corner-grid"
+    | "setpiece-marble-vault";
   readonly title: string;
   readonly questionPrefix: string;
   readonly questionHighlight: string;

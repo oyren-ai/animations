@@ -26,7 +26,8 @@ export type Instrument =
   | "bass"
   | "organ"
   | "harpsichord"
-  | "harp";
+  | "harp"
+  | "vibraphone";
 
 export interface SynthOptions {
   /** Output sample rate in Hz (default 48000). */
@@ -74,7 +75,8 @@ export function instrumentForProgram(program: number): Instrument {
   if (p === 6) return "harpsichord";
   if (p === 10) return "musicbox";
   if ((p >= 8 && p <= 9) || p === 14 || p === 98 || (p >= 112 && p <= 119)) return "bell";
-  if (p >= 11 && p <= 13) return "marimba";
+  if (p === 11) return "vibraphone";
+  if (p >= 12 && p <= 13) return "marimba";
   if (p >= 19 && p <= 20) return "organ";
   if (p === 25 || p === 26) return "tar";
   if (p === 32 || p === 33) return "bass";
@@ -110,6 +112,7 @@ const VOICE_GAIN: Record<Instrument, number> = {
   organ: 0.19,
   harpsichord: 0.21,
   harp: 0.22,
+  vibraphone: 0.24,
 };
 const DRUM_GAIN = 0.3;
 
@@ -640,6 +643,33 @@ function renderHarp(ws: Workspace, p: NoteParams): VoiceOut {
   return { buf, len, hold: Math.round(hold * sr), release: Math.round(release * sr) };
 }
 
+/** Motorized concert vibraphone: pure alloy bar (1:4:10) + 5.4 Hz spinning butterfly-disc tremolo + soft yarn mallet. */
+function renderVibraphone(ws: Workspace, p: NoteParams): VoiceOut {
+  const { freq: f, sr, vn, rng } = p;
+  const t60 = clamp(4.2 * Math.pow(261.63 / Math.max(65, f), 0.36), 1.6, 5.2);
+  const hold = Math.max(p.holdSec, 0.18);
+  const release = clamp(t60 * 0.42, 0.42, 1.45);
+  const len = Math.max(2, Math.round(Math.min(t60 * 1.25, hold + release) * sr));
+  const buf = ws.voice(len);
+
+  // Pure aluminum-alloy bar partials: strong singing fundamental + velocity-responsive 4th partial (2 octaves) + brief 10th shimmer
+  addDecayingSine(buf, len, f, 0.92, t60, 0, sr);
+  if (4 * f < sr * 0.44) addDecayingSine(buf, len, 4 * f, 0.04 + 0.26 * vn * vn, t60 * 0.26, 0.3, sr);
+  if (10 * f < sr * 0.44) addDecayingSine(buf, len, 10 * f, 0.005 + 0.065 * vn * vn * vn, 0.11, 0.7, sr);
+
+  // Gentle 5.4 Hz motorized butterfly-disc tremolo modulation on the resonator tube
+  const lfoOmega = (TWO_PI * 5.4) / sr;
+  const depth = 0.14;
+  for (let i = 0; i < len; i++) {
+    const trem = 1 - depth * (0.5 - 0.5 * Math.cos(lfoOmega * i));
+    buf[i] *= trem;
+  }
+
+  // Soft cord-wrapped yarn mallet contact thump (brighter on firmer strikes)
+  addNoiseBurst(buf, len, sr, rng, 1850, 0.004, 0.16 * Math.pow(vn, 1.45));
+  return { buf, len, hold: Math.round(hold * sr), release: Math.round(release * sr) };
+}
+
 /** GM percussion on channel 9: one-shot sweep / noise voices, deliberately soft. */
 function renderDrum(ws: Workspace, p: NoteParams): VoiceOut {
   const { pitch, sr, rng } = p;
@@ -996,6 +1026,7 @@ export function renderNotes(notes: readonly MidiNote[], options: SynthOptions = 
       : instrument === "organ" ? renderOrgan(ws, params)
       : instrument === "harpsichord" ? renderHarpsichord(ws, params)
       : instrument === "harp" ? renderHarp(ws, params)
+      : instrument === "vibraphone" ? renderVibraphone(ws, params)
       : renderPiano(ws, params);
     const buf = voice.buf;
     const len = Math.min(shapeEnvelope(buf, voice.len, voice.hold, voice.release, sr), frames - start);

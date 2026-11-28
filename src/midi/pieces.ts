@@ -1,8 +1,9 @@
 import { arshinMalAlan } from "./arshin.ts";
 import { buildEntertainerTracks, ENTERTAINER_OPENING_MOTIF } from "./entertainer.ts";
+import { buildPreludeCVibraphoneTracks, PRELUDE_C_OPENING_MOTIF } from "./prelude-c.ts";
 import { writeMidi, type MidiTempo, type MidiWriteNote, type MidiWriteOptions, type MidiWriteTrack } from "./write.ts";
 
-export { ENTERTAINER_OPENING_MOTIF };
+export { ENTERTAINER_OPENING_MOTIF, PRELUDE_C_OPENING_MOTIF };
 
 /**
  * Three recognisable public-domain pieces authored as deterministic note data and written to
@@ -2660,6 +2661,31 @@ export function entertainerPiano(): MidiPiece {
   };
 }
 
+/**
+ * Johann Sebastian Bach — Prelude in C Major, BWV 846 (The Well-Tempered Clavier I, 1722, public domain).
+ * Transcribed bar-by-bar from the Mutopia Project public-domain LilyPond score (Bars 1-19, 304 exact notes,
+ * ending cleanly on Bach's Bar 19 G7 -> C major home-key tonic cadence).
+ */
+export function preludeCVibraphone(): MidiPiece {
+  return {
+    file: "prelude-c-vibraphone.mid",
+    title: "Prelude in C Major",
+    composer: "Johann Sebastian Bach",
+    credit: "J. S. Bach, Prelude in C Major BWV 846, mm. 1-19 (Mutopia public domain); concert vibraphone arrangement MIT",
+    options: {
+      format: 1,
+      ticksPerQuarter: 480,
+      tempos: [
+        { beat: 0, bpm: 96 },
+        { beat: 72, bpm: 84 },
+      ],
+      tracks: [...buildPreludeCVibraphoneTracks()],
+      title: "Prelude in C Major",
+      timeSignature: [4, 4],
+    },
+  };
+}
+
 /** Built-in pieces for public/midi/ and WAV generation. */
 export function builtInPieces(): MidiPiece[] {
   return [
@@ -2677,6 +2703,7 @@ export function builtInPieces(): MidiPiece[] {
     turkishMarchHarpsichord(),
     springConcertHarp(),
     entertainerPiano(),
+    preludeCVibraphone(),
   ];
 }
 

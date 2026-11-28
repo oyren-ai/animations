@@ -53,7 +53,12 @@ export type SwarmIcon =
   | "bird"
   | "brush"
   | "eraser"
-  | "pencil";
+  | "pencil"
+  | "apple"
+  | "lemon"
+  | "pear"
+  | "berry"
+  | "grape";
 
 /** Conversion timbre played when this type wins a contact (see `audio.ts`). */
 export type SwarmSound = "tok" | "fwip" | "snip" | "bloop" | "ting" | "blip" | "twinkle" | "knock";
@@ -85,7 +90,8 @@ export type SwarmSlug =
   | "swarm-ocean"
   | "swarm-circuits"
   | "swarm-meadow"
-  | "swarm-studio";
+  | "swarm-studio"
+  | "swarm-orchard";
 
 export interface SwarmDefinition {
   slug: SwarmSlug;
@@ -219,6 +225,18 @@ const STUDIO_SKIN: SwarmSkin = {
     { name: "brush", caption: "BRUSH", color: "#38bdf8", icon: "brush", sound: "fwip" },
     { name: "eraser", caption: "ERASER", color: "#c8ff00", icon: "eraser", sound: "blip" },
     { name: "pencil", caption: "PENCIL", color: "#fbbf24", icon: "pencil", sound: "tok" },
+  ],
+};
+
+const ORCHARD_SKIN: SwarmSkin = {
+  title: "WHO WINS?",
+  rules: "every orchard rival tags two others and yields to two",
+  types: [
+    { name: "apple", caption: "APPLE", color: "#fb7185", icon: "apple", sound: "tok" },
+    { name: "lemon", caption: "LEMON", color: "#fbbf24", icon: "lemon", sound: "ting" },
+    { name: "pear", caption: "PEAR", color: "#c8ff00", icon: "pear", sound: "bloop" },
+    { name: "berry", caption: "BERRY", color: "#38bdf8", icon: "berry", sound: "twinkle" },
+    { name: "grape", caption: "GRAPE", color: "#a86eff", icon: "grape", sound: "fwip" },
   ],
 };
 
@@ -552,6 +570,35 @@ export const SWARM_DEFINITIONS: readonly SwarmDefinition[] = [
       minLeadChanges: 4,
       maxLeadChanges: 12,
       maxComebackShare: 0.15,
+    },
+  },
+  {
+    slug: "swarm-orchard",
+    id: "SwarmOrchard",
+    label: "Orchard Rivals",
+    windowLabel: "oyren / arena · orchard",
+    rootHz: 138.59,
+    skin: ORCHARD_SKIN,
+    config: {
+      id: "swarm-orchard",
+      // Picked via scripts/search-swarm-seed.ts over 6001..6160 (16 seeds qualify): 7 lead changes, grape drops to 3/160 (1.9%) at 26.2 s and sweeps at 37.9 s.
+      seed: 6139,
+      count: 160,
+      types: 5,
+      rules: cyclicRules(5, 2),
+      radius: 24.0,
+      arena: SWARM_ARENA,
+      physics: { ...DEFAULT_SWARM_PHYSICS, speed: 78, chaseBoost: 0.18, sight: 149 },
+      maxPlayFrames: 52 * 60,
+      holdFrames: SWARM_HOLD_FRAMES,
+    },
+    arc: {
+      minWinSeconds: 32,
+      maxWinSeconds: 38,
+      targetWinSeconds: 35,
+      minLeadChanges: 4,
+      maxLeadChanges: 16,
+      maxComebackShare: 0.1,
     },
   },
 ];

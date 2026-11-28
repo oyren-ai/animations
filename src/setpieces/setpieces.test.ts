@@ -16,6 +16,19 @@ import {
   TOTAL_CORES,
 } from "./hex-chain.ts";
 import {
+  getCornerGridSpec,
+  paintCornerGridFrame,
+  simulateCornerGrid,
+  synthesizeCornerGridAudio,
+} from "./corner-grid.ts";
+import {
+  getMarbleVaultSpec,
+  MARBLE_PINS,
+  paintMarbleVaultFrame,
+  simulateMarbleVault,
+  synthesizeMarbleVaultAudio,
+} from "./marble-vault.ts";
+import {
   getRingEscapeSpec,
   paintRingEscapeFrame,
   simulateRingEscape,
@@ -118,11 +131,63 @@ describe("Round 4 physics set pieces", () => {
     }
   });
 
-  it("SETPIECE_COMPOSITIONS exports all Round 4 and Round 5 set pieces with unique slugs and ids", () => {
-    assert.equal(SETPIECE_COMPOSITIONS.length, 4);
+  it("SetPieceCornerGrid plays 256-tile 4-team conquest with fast opening flips and decisive winner", () => {
+    const trace = simulateCornerGrid();
+    const spec = getCornerGridSpec();
+    assert.equal(spec.slug, "setpiece-corner-grid");
+    assert.ok(trace.flips.length >= 180, `expected lively tile flips, got ${trace.flips.length}`);
+    assert.ok(trace.flips[0].t <= 2.0, `first tile flip inside hook window (got ${trace.flips[0].t}s)`);
+    assert.ok(trace.leadChanges >= 5, `expected multiple lead swings, got ${trace.leadChanges}`);
+    const lastBase = (trace.totalFrames - 1) * 4;
+    const sum = trace.counts[lastBase] + trace.counts[lastBase + 1] + trace.counts[lastBase + 2] + trace.counts[lastBase + 3];
+    assert.equal(sum, 256, "tile counts must conserve 256 tiles");
+    assert.ok(trace.totalFrames >= 35 * 60 && trace.totalFrames <= 46 * 60, `duration ${trace.totalFrames / 60}s in 35..46s`);
+
+    const audio = synthesizeCornerGridAudio(trace);
+    assert.equal(Buffer.from(audio.wav.subarray(0, 4)).toString("ascii"), "RIFF");
+    assert.ok(audio.peakDb <= -1.4 && audio.peakDb >= -12, `peak ${audio.peakDb} dBFS in healthy range`);
+    assert.ok(audio.rmsDb <= -8 && audio.rmsDb >= -26, `rms ${audio.rmsDb} dBFS in healthy range`);
+
+    const ctx = createMockCanvas().ctx;
+    for (const f of [0, 30, Math.floor(trace.payoffFrame * 0.5), trace.payoffFrame, trace.totalFrames - 1]) {
+      paintCornerGridFrame(ctx as unknown as CanvasRenderingContext2D, trace, f);
+    }
+  });
+
+  it("SetPieceMarbleVault cascades through 33 pins + x2 gates and fills the 1,000-marble vault", () => {
+    assert.equal(MARBLE_PINS.length, 33);
+    const trace = simulateMarbleVault();
+    const spec = getMarbleVaultSpec();
+    assert.equal(spec.slug, "setpiece-marble-vault");
+    assert.ok(trace.splits.length >= 120, `expected abundant x2 splits, got ${trace.splits.length}`);
+    assert.ok(trace.splits[0].t <= 2.2, `first split inside hook window (got ${trace.splits[0].t}s)`);
+    assert.equal(trace.vaultCountAt[0], 0);
+    assert.equal(trace.vaultCountAt[trace.totalFrames - 1], 1000, "vault must reach 1,000 marbles");
+    assert.ok(trace.totalFrames >= 32 * 60 && trace.totalFrames <= 46 * 60, `duration ${trace.totalFrames / 60}s in 32..46s`);
+
+    const audio = synthesizeMarbleVaultAudio(trace);
+    assert.equal(Buffer.from(audio.wav.subarray(0, 4)).toString("ascii"), "RIFF");
+    assert.ok(audio.peakDb <= -1.4 && audio.peakDb >= -12, `peak ${audio.peakDb} dBFS in healthy range`);
+    assert.ok(audio.rmsDb <= -8 && audio.rmsDb >= -26, `rms ${audio.rmsDb} dBFS in healthy range`);
+
+    const ctx = createMockCanvas().ctx;
+    for (const f of [0, 30, Math.floor(trace.payoffFrame * 0.5), trace.payoffFrame, trace.totalFrames - 1]) {
+      paintMarbleVaultFrame(ctx as unknown as CanvasRenderingContext2D, trace, f);
+    }
+  });
+
+  it("SETPIECE_COMPOSITIONS exports all Round 4, Round 5, and Round 6 set pieces with unique slugs and ids", () => {
+    assert.equal(SETPIECE_COMPOSITIONS.length, 6);
     assert.deepEqual(
       SETPIECE_COMPOSITIONS.map((c) => c.spec.id),
-      ["SetPieceGlassFloors", "SetPieceHexChain", "SetPieceRingEscape", "SetPieceStarForge"],
+      [
+        "SetPieceGlassFloors",
+        "SetPieceHexChain",
+        "SetPieceRingEscape",
+        "SetPieceStarForge",
+        "SetPieceCornerGrid",
+        "SetPieceMarbleVault",
+      ],
     );
   });
 });

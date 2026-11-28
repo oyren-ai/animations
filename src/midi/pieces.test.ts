@@ -19,6 +19,8 @@ import {
   ODE_TO_JOY_OPENING_MOTIF,
   odeToJoyCarillon,
   pieceBytes,
+  PRELUDE_C_OPENING_MOTIF,
+  preludeCVibraphone,
   SPRING_OPENING_MOTIF,
   springConcertHarp,
   SUGAR_PLUM_OPENING_MOTIF,
@@ -247,6 +249,21 @@ test("The Entertainer: Joplin 1902 2/4 intro + Theme A + repeat ending cleanly o
   const finalChord = parsed.notes.filter((n) => n.timeSec >= parsed.durationSec - 1.5);
   assert.ok(finalChord.some((n) => n.pitch === 84), "ends on C6 treble octave");
   assert.ok(finalChord.some((n) => n.pitch === 36), "ends on C2 bass tonic");
+});
+
+test("Prelude in C Major: Bach BWV 846 mm. 1-19 (304 notes), vibraphone program 11, G2..A5 compass, Bar 19 C-major close", () => {
+  const parsed = parsedOf(preludeCVibraphone());
+  assert.deepEqual(parsed.timeSignature, { numerator: 4, denominator: 4 });
+  assert.equal(parsed.notes.length, 304, "19 bars * 16 notes per bar = 304 exact Bach notes");
+  assert.deepEqual(parsed.tracks.slice(1).map((t) => t.programs[0]), [11, 11]);
+  // Bar 1 opening figure across combined voices (C4 E4 G4 C5 E5 G4 C5 E5)
+  assert.deepEqual(parsed.notes.slice(0, 8).map((n) => n.pitch), [...PRELUDE_C_OPENING_MOTIF]);
+  for (const n of parsed.notes) {
+    assert.ok(n.pitch >= 43 && n.pitch <= 81, `pitch ${n.pitch} outside G2..A5 vibraphone compass`);
+  }
+  const finalBar = parsed.notes.filter((n) => n.timeSec >= parsed.durationSec - 3.0);
+  assert.ok(finalBar.some((n) => n.pitch === 48), "Bar 19 holds C3 tonic bass");
+  assert.ok(finalBar.some((n) => n.pitch === 64), "Bar 19 resolves to E4 upper arpeggio");
 });
 
 test("every built-in piece is deterministic, sorted, with no gaps > 2 s and no overlaps", () => {

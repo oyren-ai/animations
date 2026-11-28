@@ -14,7 +14,7 @@ import type { MidiNote, ParsedMidi } from "./types.ts";
 
 const SR = SYNTH_SAMPLE_RATE;
 const INSTRUMENTS: Instrument[] = [
-  "piano", "bell", "marimba", "kalimba", "strings", "musicbox", "tar", "bass", "organ", "harpsichord", "harp",
+  "piano", "bell", "marimba", "kalimba", "strings", "musicbox", "tar", "bass", "organ", "harpsichord", "harp", "vibraphone",
 ];
 
 function note(pitch: number, timeSec = 0.1, durationSec = 1.5, velocity = 100, track = 0, channel = 0): MidiNote {
@@ -376,7 +376,7 @@ test("the output has no DC offset and the General MIDI program map picks the rig
     [0, "piano"], [1, "piano"], [6, "harpsichord"], [7, "piano"], [24, "piano"], [127, "piano"],
     [8, "bell"], [9, "bell"], [14, "bell"], [98, "bell"], [112, "bell"], [119, "bell"],
     [10, "musicbox"],
-    [11, "marimba"], [12, "marimba"], [13, "marimba"],
+    [11, "vibraphone"], [12, "marimba"], [13, "marimba"],
     [19, "organ"], [20, "organ"],
     [25, "tar"], [26, "tar"],
     [32, "bass"], [33, "bass"],

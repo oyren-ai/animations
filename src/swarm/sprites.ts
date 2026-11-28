@@ -1950,6 +1950,147 @@ function drawStudioSprite(
   ctx.restore();
 }
 
+/** Playful non-violent orchard fruit icons: Apple, Lemon, Pear, Berry, Grape. */
+function drawOrchardSprite(
+  ctx: CanvasRenderingContext2D,
+  icon: "apple" | "lemon" | "pear" | "berry" | "grape",
+  u: number,
+  color: string,
+) {
+  contactShadow(ctx, u, 0.8);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  const strokeAndFill = (path: () => void, fill: string) => {
+    path();
+    ctx.lineWidth = Math.max(2.6, u * 0.2);
+    ctx.strokeStyle = OUTLINE;
+    ctx.stroke();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+
+  if (icon === "apple") {
+    // Classic crisp heart-lobed apple body
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.moveTo(0, -0.5 * u);
+      ctx.bezierCurveTo(0.42 * u, -0.78 * u, 0.88 * u, -0.34 * u, 0.78 * u, 0.22 * u);
+      ctx.bezierCurveTo(0.68 * u, 0.76 * u, 0.24 * u, 0.86 * u, 0, 0.68 * u);
+      ctx.bezierCurveTo(-0.24 * u, 0.86 * u, -0.68 * u, 0.76 * u, -0.78 * u, 0.22 * u);
+      ctx.bezierCurveTo(-0.88 * u, -0.34 * u, -0.42 * u, -0.78 * u, 0, -0.5 * u);
+      ctx.closePath();
+    }, color);
+    // Specular highlight
+    ctx.fillStyle = lighten(color, 0.48);
+    ctx.beginPath();
+    ctx.ellipse(-0.34 * u, -0.14 * u, 0.14 * u, 0.26 * u, -0.35, 0, TAU);
+    ctx.fill();
+    // Stem + bright green leaf
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = Math.max(2.2, u * 0.13);
+    ctx.beginPath();
+    ctx.moveTo(0, -0.5 * u);
+    ctx.quadraticCurveTo(0.06 * u, -0.78 * u, 0.16 * u, -0.88 * u);
+    ctx.stroke();
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.ellipse(0.32 * u, -0.72 * u, 0.26 * u, 0.13 * u, -0.45, 0, TAU);
+    }, "#84cc16");
+    return;
+  }
+
+  if (icon === "lemon") {
+    ctx.save();
+    ctx.rotate(-0.42);
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.moveTo(-0.92 * u, 0);
+      ctx.bezierCurveTo(-0.74 * u, -0.18 * u, -0.46 * u, -0.56 * u, 0, -0.56 * u);
+      ctx.bezierCurveTo(0.46 * u, -0.56 * u, 0.74 * u, -0.18 * u, 0.92 * u, 0);
+      ctx.bezierCurveTo(0.74 * u, 0.18 * u, 0.46 * u, 0.56 * u, 0, 0.56 * u);
+      ctx.bezierCurveTo(-0.46 * u, 0.56 * u, -0.74 * u, 0.18 * u, -0.92 * u, 0);
+      ctx.closePath();
+    }, color);
+    ctx.fillStyle = lighten(color, 0.5);
+    ctx.beginPath();
+    ctx.ellipse(-0.14 * u, -0.22 * u, 0.34 * u, 0.12 * u, -0.1, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (icon === "pear") {
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.moveTo(0, -0.78 * u);
+      ctx.bezierCurveTo(0.32 * u, -0.76 * u, 0.36 * u, -0.32 * u, 0.56 * u, -0.02 * u);
+      ctx.bezierCurveTo(0.84 * u, 0.36 * u, 0.58 * u, 0.84 * u, 0, 0.84 * u);
+      ctx.bezierCurveTo(-0.58 * u, 0.84 * u, -0.84 * u, 0.36 * u, -0.56 * u, -0.02 * u);
+      ctx.bezierCurveTo(-0.36 * u, -0.32 * u, -0.32 * u, -0.76 * u, 0, -0.78 * u);
+      ctx.closePath();
+    }, color);
+    ctx.fillStyle = lighten(color, 0.44);
+    ctx.beginPath();
+    ctx.ellipse(-0.24 * u, 0.24 * u, 0.15 * u, 0.28 * u, -0.22, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = Math.max(2.2, u * 0.13);
+    ctx.beginPath();
+    ctx.moveTo(0, -0.76 * u);
+    ctx.quadraticCurveTo(0.1 * u, -0.92 * u, 0.22 * u, -0.94 * u);
+    ctx.stroke();
+    return;
+  }
+
+  if (icon === "berry") {
+    // Twin plump sky-blue berries with star crown
+    for (const [bx, by, br] of [
+      [-0.3 * u, 0.16 * u, 0.48 * u],
+      [0.32 * u, 0.2 * u, 0.46 * u],
+      [0.02 * u, -0.24 * u, 0.5 * u],
+    ] as const) {
+      strokeAndFill(() => {
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, TAU);
+      }, color);
+      ctx.fillStyle = lighten(color, 0.46);
+      ctx.beginPath();
+      ctx.arc(bx - br * 0.32, by - br * 0.28, br * 0.24, 0, TAU);
+      ctx.fill();
+    }
+    // Tiny dark berry crown calyx on top berry
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(0.02 * u, -0.6 * u, 0.13 * u, 0, TAU);
+    ctx.fill();
+    return;
+  }
+
+  // grape cluster (triangular 6-orb violet bunch + green leaf)
+  const orbs = [
+    [-0.4 * u, -0.28 * u],
+    [0, -0.32 * u],
+    [0.4 * u, -0.28 * u],
+    [-0.22 * u, 0.14 * u],
+    [0.22 * u, 0.14 * u],
+    [0, 0.56 * u],
+  ] as const;
+  for (const [gx, gy] of orbs) {
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.arc(gx, gy, 0.29 * u, 0, TAU);
+    }, color);
+    ctx.fillStyle = lighten(color, 0.42);
+    ctx.beginPath();
+    ctx.arc(gx - 0.08 * u, gy - 0.08 * u, 0.08 * u, 0, TAU);
+    ctx.fill();
+  }
+  strokeAndFill(() => {
+    ctx.beginPath();
+    ctx.ellipse(0.24 * u, -0.72 * u, 0.26 * u, 0.14 * u, -0.35, 0, TAU);
+  }, "#84cc16");
+}
+
 /**
  * Draw one sprite centred at (x, y). `size` is the diameter in px; `angle`
  * sets the heading for scissors; `variant` picks a rock or paper look;
@@ -1999,6 +2140,8 @@ export function drawSprite(
     drawMeadowSprite(ctx, icon, u, color);
   } else if (icon === "brush" || icon === "eraser" || icon === "pencil") {
     drawStudioSprite(ctx, icon, u, color);
+  } else if (icon === "apple" || icon === "lemon" || icon === "pear" || icon === "berry" || icon === "grape") {
+    drawOrchardSprite(ctx, icon, u, color);
   } else {
     drawRivalShape(ctx, icon, u, color);
   }
