@@ -1,4 +1,5 @@
 import { SAMPLE_RATE, SAMPLES_PER_FRAME } from "../audio.ts";
+import { asNodeBuffer, encodeStereoPcm16WavBytes } from "../shared/wav.ts";
 import {
   clamp,
   createRng,
@@ -627,34 +628,7 @@ function applyLoopingStereoReverb(
 }
 
 export function encodeStereoPcm16Wav(left: Float32Array, right: Float32Array): Buffer {
-  if (left.length !== right.length) {
-    throw new RangeError("Stereo channel length mismatch");
-  }
-  const frames = left.length;
-  const dataBytes = frames * 4;
-  const wav = Buffer.alloc(44 + dataBytes);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16); // fmt chunk size
-  wav.writeUInt16LE(1, 20); // PCM
-  wav.writeUInt16LE(2, 22); // 2 channels (stereo)
-  wav.writeUInt32LE(SAMPLE_RATE, 24);
-  wav.writeUInt32LE(SAMPLE_RATE * 4, 28); // byteRate
-  wav.writeUInt16LE(4, 32); // blockAlign
-  wav.writeUInt16LE(16, 34); // bitsPerSample
-  wav.write("data", 36);
-  wav.writeUInt32LE(dataBytes, 40);
-
-  let offset = 44;
-  for (let i = 0; i < frames; i++) {
-    const cl = clamp(left[i], -1, 1);
-    const cr = clamp(right[i], -1, 1);
-    wav.writeInt16LE(Math.round(cl * 32767), offset);
-    wav.writeInt16LE(Math.round(cr * 32767), offset + 2);
-    offset += 4;
-  }
-  return wav;
+  return asNodeBuffer(encodeStereoPcm16WavBytes(left, right, SAMPLE_RATE));
 }
 
 /**

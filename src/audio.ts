@@ -1,4 +1,5 @@
 import { SCENE_FRAMES, TOTAL_FRAMES, VIDEO } from "./settings.ts";
+import { asNodeBuffer, encodeMonoPcm16WavBytes } from "./shared/wav.ts";
 import type { Cue } from "./ball-drop/sim.ts";
 import { HARMONIC_TIERS, prepareCountryMap, type CountryMapSlug } from "./country-maps/fourier.ts";
 import { WAVE } from "./pendulum-wave/wave.ts";
@@ -90,18 +91,7 @@ export function countryMapTones(slug: CountryMapSlug): Tone[] {
 }
 
 function encodeMonoPcm16Wav(samples: Float32Array): Buffer {
-  const sampleCount = samples.length;
-  const wav = Buffer.alloc(44 + sampleCount * 2);
-  wav.write("RIFF", 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(SAMPLE_RATE, 24); wav.writeUInt32LE(SAMPLE_RATE * 2, 28);
-  wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36);
-  wav.writeUInt32LE(sampleCount * 2, 40);
-  for (let i = 0; i < sampleCount; i++) {
-    const clamped = Math.max(-1, Math.min(1, samples[i]));
-    wav.writeInt16LE(Math.round(clamped * 32767), 44 + i * 2);
-  }
-  return wav;
+  return asNodeBuffer(encodeMonoPcm16WavBytes(samples, SAMPLE_RATE));
 }
 
 /** A deterministic mono PCM16 WAV; a fixed peak ceiling leaves encoder headroom. */

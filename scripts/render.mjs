@@ -30,9 +30,26 @@ const isMain =
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 
 if (isMain) {
+  const rawArgs = process.argv.slice(2);
+  const fastMode = rawArgs.includes("--fast");
+  const cliArgs = rawArgs.filter((a) => a !== "--fast");
+  const targetComposition = cliArgs[0] ?? "PinballBumperMatrix";
+
+  if (fastMode) {
+    const assetRun = spawnSync(
+      process.execPath,
+      ["--import", "tsx", "scripts/generate-assets.ts", "--only", targetComposition],
+      { stdio: "inherit", env: process.env },
+    );
+    if (assetRun.error) throw assetRun.error;
+    if (assetRun.status !== 0) {
+      process.exit(assetRun.status ?? 1);
+    }
+  }
+
   const require = createRequire(import.meta.url);
   const cli = join(dirname(require.resolve("@remotion/cli/package.json")), "remotion-cli.js");
-  const { output, args } = buildRenderCliArgs(cli, process.argv.slice(2));
+  const { output, args } = buildRenderCliArgs(cli, cliArgs);
   mkdirSync(dirname(output), { recursive: true });
   const result = spawnSync(process.execPath, args, { stdio: "inherit", env: process.env });
   if (result.error) throw result.error;
