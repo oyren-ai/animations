@@ -6,6 +6,7 @@ import { COMEBACK_COMPOSITIONS } from "./comebacks/index.ts";
 import { AnimationShell } from "./components/AnimationShell.tsx";
 import { CodeReelShell } from "./components/CodeReelShell.tsx";
 import { ComebackShell } from "./components/ComebackShell.tsx";
+import { DangerClipShell } from "./components/DangerClipShell.tsx";
 import { FourierExplainerShell } from "./components/FourierExplainerShell.tsx";
 import { GpuAudioSceneShell } from "./components/GpuAudioSceneShell.tsx";
 import { HitShell } from "./components/HitShell.tsx";
@@ -16,6 +17,7 @@ import { SetPieceShell } from "./components/SetPieceShell.tsx";
 import { SwarmShell } from "./components/SwarmShell.tsx";
 import { EXPLAINER_FRAMES, EXPLAINER_SLUG } from "./country-maps/explainer.ts";
 import { COUNTRY_MAPS } from "./country-maps/fourier.ts";
+import { DANGER_COMPOSITIONS } from "./dangers/index.ts";
 import { DROP_STYLES } from "./drop-arenas/sim.ts";
 import { GPU_AUDIO_COMPOSITIONS } from "./gpu-scenes/index.ts";
 import { HIT_COMPOSITIONS } from "./hits/index.ts";
@@ -39,6 +41,19 @@ export function Root() {
 
   return (
     <>
+      <Folder name="Agent-Dangers">
+        {DANGER_COMPOSITIONS.map((danger) => (
+          <Composition
+            key={danger.spec.id}
+            id={danger.spec.id}
+            component={DangerClipShell}
+            {...FRAME_SPEC}
+            durationInFrames={danger.spec.totalFrames}
+            defaultProps={{ slug: danger.spec.slug }}
+          />
+        ))}
+      </Folder>
+
       <Folder name="Code-Reels">
         {CODE_REEL_COMPOSITIONS.map((reel) => (
           <Composition
