@@ -6,6 +6,8 @@ import { COMEBACK_COMPOSITIONS } from "./comebacks/index.ts";
 import { AnimationShell } from "./components/AnimationShell.tsx";
 import { CodeReelShell } from "./components/CodeReelShell.tsx";
 import { ComebackShell } from "./components/ComebackShell.tsx";
+import { ContestShell } from "./components/ContestShell.tsx";
+import { CONTEST_DEFINITIONS, getContestTiming } from "./contests/definitions.ts";
 import { FourierExplainerShell } from "./components/FourierExplainerShell.tsx";
 import { GpuAudioSceneShell } from "./components/GpuAudioSceneShell.tsx";
 import { HitShell } from "./components/HitShell.tsx";
@@ -104,6 +106,19 @@ export function Root() {
           durationInFrames={ROPE_HARP_TOTAL_FRAMES + OYREN_END_CARD_FRAMES}
           defaultProps={{ slug: "music-rope-harp" }}
         />
+      </Folder>
+
+      <Folder name="Who-Wins-Contests">
+        {CONTEST_DEFINITIONS.map((contest) => (
+          <Composition
+            key={contest.id}
+            id={contest.id}
+            component={ContestShell}
+            {...FRAME_SPEC}
+            durationInFrames={getContestTiming(contest.slug).totalFrames + OYREN_END_CARD_FRAMES}
+            defaultProps={{ slug: contest.slug }}
+          />
+        ))}
       </Folder>
 
       <Folder name="Swarm-Contests">
