@@ -1,4 +1,5 @@
 import { Composition } from "remotion";
+import { OYREN_END_CARD_FRAMES, OyrenRepoEndCardComposition } from "./brand/OyrenBrand.tsx";
 import { STYLES } from "./ball-drop/sim.ts";
 import { COMEBACK_COMPOSITIONS } from "./comebacks/index.ts";
 import { AnimationShell } from "./components/AnimationShell.tsx";
@@ -15,6 +16,8 @@ import { DROP_STYLES } from "./drop-arenas/sim.ts";
 import { GPU_AUDIO_COMPOSITIONS } from "./gpu-scenes/index.ts";
 import { HitShell } from "./components/HitShell.tsx";
 import { HIT_COMPOSITIONS } from "./hits/index.ts";
+import { SetPieceShell } from "./components/SetPieceShell.tsx";
+import { SETPIECE_COMPOSITIONS } from "./setpieces/index.ts";
 import { PATATE_COMPOSITIONS, PATATE_TOTAL_FRAMES } from "./patate/themes.ts";
 import { SHOWCASE_TOTAL_FRAMES } from "./repo-showcase/timing.ts";
 import { STRING_ROUNDS } from "./string-arena/sim.ts";
@@ -141,6 +144,15 @@ export function Root() {
       durationInFrames={SHOWCASE_TOTAL_FRAMES}
       defaultProps={{}}
     />
+    <Composition
+      id="OyrenRepoEndCard"
+      component={OyrenRepoEndCardComposition}
+      width={VIDEO.width}
+      height={VIDEO.height}
+      fps={VIDEO.fps}
+      durationInFrames={OYREN_END_CARD_FRAMES}
+      defaultProps={{}}
+    />
     <MidiCompositions />
     {SWARM_DEFINITIONS.map((swarm) => (
       <Composition
@@ -150,7 +162,7 @@ export function Root() {
         width={VIDEO.width}
         height={VIDEO.height}
         fps={VIDEO.fps}
-        durationInFrames={getSwarmTiming(swarm.slug).totalFrames}
+        durationInFrames={getSwarmTiming(swarm.slug).totalFrames + OYREN_END_CARD_FRAMES}
         defaultProps={{ slug: swarm.slug }}
       />
     ))}
@@ -160,7 +172,7 @@ export function Root() {
       width={VIDEO.width}
       height={VIDEO.height}
       fps={VIDEO.fps}
-      durationInFrames={CARPET_TOTAL_FRAMES}
+      durationInFrames={CARPET_TOTAL_FRAMES + OYREN_END_CARD_FRAMES}
       defaultProps={{ slug: "music-carpet-loom" }}
     />
     <Composition
@@ -169,7 +181,7 @@ export function Root() {
       width={VIDEO.width}
       height={VIDEO.height}
       fps={VIDEO.fps}
-      durationInFrames={FIREWORK_TOTAL_FRAMES}
+      durationInFrames={FIREWORK_TOTAL_FRAMES + OYREN_END_CARD_FRAMES}
       defaultProps={{ slug: "music-firework-king" }}
     />
     <Composition
@@ -178,7 +190,7 @@ export function Root() {
       width={VIDEO.width}
       height={VIDEO.height}
       fps={VIDEO.fps}
-      durationInFrames={ROPE_HARP_TOTAL_FRAMES}
+      durationInFrames={ROPE_HARP_TOTAL_FRAMES + OYREN_END_CARD_FRAMES}
       defaultProps={{ slug: "music-rope-harp" }}
     />
     {HIT_COMPOSITIONS.map((hit) => (
@@ -191,6 +203,18 @@ export function Root() {
         fps={VIDEO.fps}
         durationInFrames={hit.spec.totalFrames}
         defaultProps={{ slug: hit.spec.slug }}
+      />
+    ))}
+    {SETPIECE_COMPOSITIONS.map((sp) => (
+      <Composition
+        key={sp.spec.id}
+        id={sp.spec.id}
+        component={SetPieceShell}
+        width={VIDEO.width}
+        height={VIDEO.height}
+        fps={VIDEO.fps}
+        durationInFrames={sp.spec.totalFrames + OYREN_END_CARD_FRAMES}
+        defaultProps={{ slug: sp.spec.slug }}
       />
     ))}
   </>;

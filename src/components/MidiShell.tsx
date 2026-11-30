@@ -8,9 +8,10 @@ import {
   Sequence,
   staticFile,
   useCurrentFrame,
+  useVideoConfig,
   type CalculateMetadataFunction,
 } from "remotion";
-import { OyrenBrandLayer } from "../brand/OyrenBrand.tsx";
+import { OYREN_END_CARD_FRAMES, OyrenBrandLayer, oyrenEndCardAudioVolume } from "../brand/OyrenBrand.tsx";
 import { OyrenBrandQuietLayer } from "../brand/OyrenBrandQuiet.tsx";
 import { loadParsedMidi } from "../midi/load.ts";
 import { buildSceneData, midiAudioFile, sceneFrameCount, type MidiSceneData } from "../midi/timeline.ts";
@@ -62,14 +63,15 @@ function MidiCanvas({ scene, spec }: { scene: MidiSceneData; spec: MidiSceneSpec
   useLayoutEffect(() => {
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) throw new Error("2D canvas context unavailable");
-    painter(ctx, frame);
-  }, [frame, painter]);
+    painter(ctx, Math.min(frame, scene.totalFrames - 1));
+  }, [frame, painter, scene.totalFrames]);
   return <canvas ref={canvasRef} width={VIDEO.width} height={VIDEO.height} style={{ width: "100%", height: "100%" }} />;
 }
 
 /** Component for one MIDI scene: loads the file, paints it per frame and plays the matching synthesised WAV. */
 export function createMidiShell(spec: MidiSceneSpec) {
   return function MidiShell({ midiFile, title }: MidiSceneProps) {
+    const { fps, durationInFrames } = useVideoConfig();
     const [scene, setScene] = useState<MidiSceneData | null>(null);
     const [handle] = useState(() => delayRender("Load MIDI file and fonts for " + spec.id));
     useEffect(() => {
@@ -82,17 +84,25 @@ export function createMidiShell(spec: MidiSceneSpec) {
         })
         .catch(cancelRender);
     }, [handle, midiFile, title]);
+    const useStandardBrand = spec.brand !== "quiet";
     return (
       <AbsoluteFill style={{ background: "#05060d" }}>
         {scene && (
           <>
             <MidiCanvas scene={scene} spec={spec} />
             <Sequence from={spec.leadFrames} layout="none">
-              <Audio src={staticFile(midiAudioFile(midiFile))} volume={1} />
+              <Audio
+                src={staticFile(midiAudioFile(midiFile))}
+                volume={(f) =>
+                  useStandardBrand
+                    ? oyrenEndCardAudioVolume(f + spec.leadFrames, fps, durationInFrames)
+                    : 1
+                }
+              />
             </Sequence>
           </>
         )}
-        {spec.brand === "quiet" ? <OyrenBrandQuietLayer /> : <OyrenBrandLayer />}
+        {useStandardBrand ? <OyrenBrandLayer /> : <OyrenBrandQuietLayer />}
       </AbsoluteFill>
     );
   };
@@ -102,10 +112,11 @@ export function createMidiShell(spec: MidiSceneSpec) {
 export function createMidiMetadata(spec: MidiSceneSpec): CalculateMetadataFunction<MidiSceneProps> {
   return async ({ props }) => {
     const parsed = await loadParsedMidi(props.midiFile);
+    const sceneFrames = sceneFrameCount(parsed.durationSec, {
+      fps: VIDEO.fps, leadFrames: spec.leadFrames, tailSec: spec.tailSec ?? MIDI_TAIL_SEC,
+    });
     return {
-      durationInFrames: sceneFrameCount(parsed.durationSec, {
-        fps: VIDEO.fps, leadFrames: spec.leadFrames, tailSec: spec.tailSec ?? MIDI_TAIL_SEC,
-      }),
+      durationInFrames: spec.brand === "quiet" ? sceneFrames : sceneFrames + OYREN_END_CARD_FRAMES,
     };
   };
 }
