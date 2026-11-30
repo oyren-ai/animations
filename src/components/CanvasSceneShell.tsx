@@ -13,6 +13,8 @@ export interface CanvasSceneShellProps<TTrace> {
   readonly simulate: () => TTrace;
   readonly paint: (ctx: CanvasRenderingContext2D, trace: TTrace, frame: number) => void;
   readonly brandProps?: OyrenBrandLayerProps;
+  /** Frame rate the composition must run at (defaults to the library-wide VIDEO.fps). */
+  readonly fps?: number;
 }
 
 function CanvasSceneStage<TTrace>({
@@ -57,10 +59,11 @@ export function CanvasSceneShell<TTrace>({
   simulate,
   paint,
   brandProps,
+  fps: expectedFps = VIDEO.fps,
 }: CanvasSceneShellProps<TTrace>) {
   const { fps, durationInFrames } = useVideoConfig();
-  if (fps !== VIDEO.fps) {
-    throw new Error(`CanvasSceneShell (${audioSlug}) requires ${VIDEO.fps} fps`);
+  if (fps !== expectedFps) {
+    throw new Error(`CanvasSceneShell (${audioSlug}) requires ${expectedFps} fps`);
   }
   const ready = useBundledFonts(fontSpecs, fontLabel);
   const endCardSeconds = brandProps?.endCardSeconds;
