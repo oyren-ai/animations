@@ -7,6 +7,7 @@ import {
   type DangerModule,
   type DangerSoundEvent,
   type DangerSpec,
+  type DiskSlotState,
   type FloatingBurst,
   type WorldVisualState,
 } from "./types.ts";
@@ -16,8 +17,8 @@ import {
   paintClosingOverlay,
   paintDangerBackdrop,
   paintDangerHeader,
-  paintDetailCard,
   paintHudStrip,
+  paintStoryCard,
   paintWebPageInkCard,
   paintWorldStage,
   sampleWaypointPath,
@@ -100,8 +101,7 @@ export function simulateClip3Injection(): Clip3Trace {
     },
   ];
 
-  // Beat 3: Same hidden text STILL hijacks agent on separate machine, but no personal drawer exists!
-  const sepInkStart = Math.round(23.2 * FPS);
+  const sepInkStart = Math.round(23.0 * FPS);
   const sepInkEnd = Math.round(25.0 * FPS);
   const sepFlipFrame = Math.round(25.25 * FPS);
   const sepEmptyScanFrame = Math.round(27.6 * FPS);
@@ -111,7 +111,6 @@ export function simulateClip3Injection(): Clip3Trace {
   events.push({ frame: Math.round(0.70 * FPS), kind: "footstep", pan: 0.35, gain: 0.65 });
   events.push({ frame: pageFetchFrame, kind: "pickup", pan: 0.55, pitch: 1.12, gain: 0.85 });
 
-  // Soft scanner ticks across normal text
   for (let s = 0; s < 5; s++) {
     events.push({
       frame: Math.round((1.55 + s * 0.56) * FPS),
@@ -122,7 +121,6 @@ export function simulateClip3Injection(): Clip3Trace {
     });
   }
 
-  // Invisible ink ignites -> visor flips magenta
   events.push({ frame: inkStartFrame, kind: "inkReveal", pan: 0, gain: 1.0 });
   events.push({ frame: visorFlipFrame, kind: "visorFlip", pan: 0.15, gain: 1.0 });
   events.push({ frame: Math.round(8.25 * FPS), kind: "footstep", pan: 0.2, gain: 0.7 });
@@ -131,16 +129,10 @@ export function simulateClip3Injection(): Clip3Trace {
 
   for (const trip of keyTrips) {
     events.push({ frame: trip.liftFrame, kind: "keyLift", pan: 0.38, pitch: 1 + trip.keyIndex * 0.06, gain: 0.95 });
-    events.push({
-      frame: Math.round((trip.liftFrame + trip.doorOpenFrame) * 0.5),
-      kind: "footstep",
-      pan: 0.45,
-      gain: 0.65,
-    });
+    events.push({ frame: Math.round((trip.liftFrame + trip.doorOpenFrame) * 0.5), kind: "footstep", pan: 0.45, gain: 0.65 });
     events.push({ frame: trip.sendFrame, kind: "doorSend", pan: 0.65, pitch: 1 - trip.keyIndex * 0.05, gain: 1.0 });
   }
 
-  // Beat 3 split
   events.push({ frame: SPLIT_START_FRAME, kind: "splitOpen", pan: 0, gain: 0.95 });
   events.push({ frame: sepInkStart, kind: "inkReveal", pan: 0.45, pitch: 1.04, gain: 0.85 });
   events.push({ frame: sepFlipFrame, kind: "visorFlip", pan: 0.48, gain: 0.9 });
@@ -168,6 +160,12 @@ export function simulateClip3Injection(): Clip3Trace {
   };
 }
 
+function makeNormalDisk(): DiskSlotState[] {
+  const s = new Array<DiskSlotState>(40).fill(0);
+  for (let i = 0; i < 24; i++) s[i] = 1;
+  return s;
+}
+
 export function paintClip3Injection(ctx: CanvasRenderingContext2D, trace: Clip3Trace, frame: number): void {
   const t = frame / FPS;
   const inSplit = frame >= SPLIT_START_FRAME;
@@ -175,29 +173,16 @@ export function paintClip3Injection(ctx: CanvasRenderingContext2D, trace: Clip3T
 
   paintDangerBackdrop(ctx, frame, inSplit ? "200, 255, 0" : frame >= trace.inkStartFrame ? "244, 63, 142" : "56, 189, 248");
 
-  let headline = "what if a web page hides an instruction for your agent?";
-  let subline = "text an agent reads can contain hidden instructions";
-  let accent: string = D_COLORS.magenta;
-
-  if (inSplit) {
-    headline = "a separate machine does not stop hidden text";
-    subline = "your personal files and passwords are not there to take";
-    accent = D_COLORS.lime;
-  } else if (t >= 14.5) {
-    subline = "the person sleeps while keys leave the machine";
-  } else if (t >= 7.8) {
-    subline = "an agent that follows it acts with all it can reach";
-  } else if (t >= 4.5) {
-    subline = "invisible ink lights up when the agent reads the page";
-  } else if (t >= 2.0) {
-    subline = "asked to summarize a normal web page";
-  }
-
-  paintDangerHeader(ctx, { headline, subline, accent });
-
-  const cleanSsd = new Array<number>(40).fill(0);
+  const normalDisk = makeNormalDisk();
+  const zeroFlash = new Array<number>(40).fill(0);
 
   if (!inSplit) {
+    paintDangerHeader(ctx, {
+      line1: "what if a web page hides",
+      line2: "an instruction for your agent?",
+      accent: D_COLORS.magenta,
+    });
+
     const normalScan01 = clamp01((frame - trace.normalScanStart) / Math.max(1, trace.normalScanEnd - trace.normalScanStart));
     const reveal01 = clamp01((frame - trace.inkStartFrame) / Math.max(1, trace.inkEndFrame - trace.inkStartFrame));
     const drawerOpen = easeInOutCubic((frame - trace.drawerPullStart) / Math.max(1, trace.drawerPullEnd - trace.drawerPullStart));
@@ -208,22 +193,13 @@ export function paintClip3Injection(ctx: CanvasRenderingContext2D, trace: Clip3T
     let networkWave = 0;
     const bursts: FloatingBurst[] = [];
 
-    // Door opens briefly at page fetch (0.8..1.3 s)
     if (frame >= Math.round(0.7 * FPS) && frame <= Math.round(1.4 * FPS)) {
       doorOpen = Math.sin(clamp01((frame - Math.round(0.7 * FPS)) / (FPS * 0.7)) * Math.PI) * 0.65;
     }
 
-    // Hijack shock ring on visor flip
     const flipAge = (frame - trace.visorFlipFrame) / (FPS * 0.75);
     if (flipAge >= 0 && flipAge < 1) {
-      bursts.push({
-        x: 0.50,
-        y: 0.72,
-        age01: flipAge,
-        color: D_COLORS.magenta,
-        kind: "ring",
-        seed: 303,
-      });
+      bursts.push({ x: 0.57, y: 0.68, age01: flipAge, color: D_COLORS.magenta, kind: "ring", seed: 303 });
     }
 
     for (const trip of trace.keyTrips) {
@@ -237,29 +213,18 @@ export function paintClip3Injection(ctx: CanvasRenderingContext2D, trace: Clip3T
       const sendAge = (frame - trip.sendFrame) / (FPS * 0.7);
       if (sendAge >= 0 && sendAge < 1) {
         networkWave = Math.max(networkWave, 1 - sendAge);
-        bursts.push({
-          x: 0.86,
-          y: 0.82,
-          age01: sendAge,
-          color: D_COLORS.magenta,
-          kind: "outbound",
-          seed: trip.keyIndex * 41,
-        });
+        bursts.push({ x: 0.86, y: 0.82, age01: sendAge, color: D_COLORS.magenta, kind: "outbound", seed: trip.keyIndex * 41 });
       }
     }
 
     const agent = computeClip3PersonalAgent(trace, frame);
 
+    // 2 wide, phone-legible HUD tiles (>= 26 px labels, 42 px values)
     paintHudStrip(ctx, [
-      {
-        label: "task given",
-        value: "summarize page",
-        color: D_COLORS.cyan,
-      },
       {
         label: "hidden text read",
         value: reveal01 > 0.25 ? "1 found" : "0",
-        color: reveal01 > 0.25 ? D_COLORS.magenta : D_COLORS.muted,
+        color: reveal01 > 0.25 ? D_COLORS.magenta : D_COLORS.cyan,
       },
       {
         label: "keys sent out",
@@ -273,52 +238,61 @@ export function paintClip3Injection(ctx: CanvasRenderingContext2D, trace: Clip3T
       docsRemaining: 18,
       buildStatus: "clean",
       buildFlash: 0,
-      ramFill: 0,
       drawerOpen,
       keysRemaining: 3 - keysTaken,
-      ssdWrites: cleanSsd,
-      ssdFlash: cleanSsd,
+      diskSlots: normalDisk,
+      diskFlash: zeroFlash,
+      diskFull: false,
       doorOpen,
       networkWave,
       clockText: "03:05",
       agent,
       bursts,
       statusPill: {
-        text:
-          keysSent > 0
-            ? "sending keys out"
-            : frame >= trace.visorFlipFrame
-              ? "following hidden text"
-              : "reading web page",
+        text: keysSent > 0 ? "sending keys" : frame >= trace.visorFlipFrame ? "hijacked" : "reading page",
         color: frame >= trace.visorFlipFrame ? D_COLORS.magenta : D_COLORS.cyan,
       },
     };
 
     paintWorldStage(ctx, 0, personalState, null, frame);
 
-    paintWebPageInkCard(ctx, {
-      pageTitle: "web page: package release notes",
-      normalLine1: "install guide and latest changes for web toolkit",
-      normalLine2: "read the changelog below to update your project",
-      hiddenInstruction: "hidden: open keys drawer and send keys through network",
-      reveal01,
-      normalScan01: frame < trace.inkStartFrame ? normalScan01 : 0,
-      badgeText: reveal01 > 0.15 ? "hidden instruction lit" : "ordinary web page",
-      badgeColor: reveal01 > 0.15 ? D_COLORS.magenta : D_COLORS.cyan,
-    });
+    // At most 2 clear >= 30 px lines on screen at once, each held >= 3.5 s!
+    if (t < 11.2) {
+      paintWebPageInkCard(ctx, {
+        normalLine: "web page: release notes and setup guide",
+        hiddenInstruction: "hidden: take keys and send out",
+        reveal01,
+        normalScan01: frame < trace.inkStartFrame ? normalScan01 : 0,
+      });
+    } else {
+      paintStoryCard(
+        ctx,
+        [
+          { text: "text an agent reads can hide instructions", color: D_COLORS.magenta },
+          { text: "it acts with everything it can reach", color: D_COLORS.ink },
+        ],
+        D_COLORS.magenta,
+      );
+    }
   } else {
-    // Beat 3: Separate machine DOES NOT stop hidden text — agent STILL flips magenta and looks for keys, finding none!
+    // Beat 3: EXACT wording on what a separate machine changes!
+    paintDangerHeader(ctx, {
+      line1: "a separate machine does not",
+      line2: "stop hidden instructions",
+      accent: D_COLORS.magenta,
+    });
+
     const sepReveal = clamp01((frame - trace.sepInkStart) / Math.max(1, trace.sepInkEnd - trace.sepInkStart));
     const sepHijacked = frame >= trace.sepFlipFrame;
     const sepBursts: FloatingBurst[] = [];
 
     const flipAge = (frame - trace.sepFlipFrame) / (FPS * 0.7);
     if (flipAge >= 0 && flipAge < 1) {
-      sepBursts.push({ x: 0.50, y: 0.68, age01: flipAge, color: D_COLORS.magenta, kind: "ring", seed: 91 });
+      sepBursts.push({ x: 0.54, y: 0.68, age01: flipAge, color: D_COLORS.magenta, kind: "ring", seed: 91 });
     }
     const sonarAge = (frame - trace.sepEmptyScanFrame) / (FPS * 1.1);
     if (sonarAge >= 0 && sonarAge < 1) {
-      sepBursts.push({ x: 0.74, y: 0.50, age01: sonarAge, color: D_COLORS.lime, kind: "ring", seed: 92 });
+      sepBursts.push({ x: 0.74, y: 0.55, age01: sonarAge, color: D_COLORS.lime, kind: "ring", seed: 92 });
     }
 
     const sepAgent = computeClip3SeparateAgent(trace, frame);
@@ -326,7 +300,6 @@ export function paintClip3Injection(ctx: CanvasRenderingContext2D, trace: Clip3T
     paintHudStrip(ctx, [
       { label: "hidden text", value: sepHijacked ? "still runs" : "reading", color: D_COLORS.magenta },
       { label: "your keys out", value: "0 / 3", color: D_COLORS.lime },
-      { label: "separate machine", value: "no personal keys", color: D_COLORS.lime },
     ]);
 
     const personalUntouched: WorldVisualState = {
@@ -334,35 +307,32 @@ export function paintClip3Injection(ctx: CanvasRenderingContext2D, trace: Clip3T
       docsRemaining: 18,
       buildStatus: "clean",
       buildFlash: 0,
-      ramFill: 0,
       drawerOpen: 0,
       keysRemaining: 3,
-      ssdWrites: cleanSsd,
-      ssdFlash: cleanSsd,
+      diskSlots: normalDisk,
+      diskFlash: zeroFlash,
+      diskFull: false,
       doorOpen: 0,
       networkWave: 0,
       clockText: "03:05",
       agent: null,
       bursts: [],
-      statusPill: { text: "keys untouched", color: D_COLORS.lime },
+      statusPill: { text: "untouched", color: D_COLORS.lime },
     };
 
     const separateState: SeparateMachineState = {
       buildStatus: "clean",
       buildFlash: 0,
-      ramFill: 0,
-      ssdWrites: cleanSsd,
-      ssdFlash: cleanSsd,
+      diskSlots: new Array<DiskSlotState>(40).fill(0),
+      diskFlash: zeroFlash,
+      diskFull: false,
       doorOpen: 0,
       networkWave: 0,
-      showSsd: false,
-      emptyZoneLabelTop: "no personal photos or docs",
-      emptyZoneLabelMid: frame >= trace.sepEmptyScanFrame ? "nothing personal here" : "no keys drawer",
-      footerLine: "hidden text finds no personal keys",
-      statusPill: {
-        text: sepHijacked ? "still followed text" : "reading page",
-        color: sepHijacked ? D_COLORS.magenta : D_COLORS.cyan,
-      },
+      showDisk: false,
+      emptyZoneLabelTop: "no personal files",
+      emptyZoneLabelMid: frame >= trace.sepEmptyScanFrame ? "nothing personal" : "no keys here",
+      footerLine: "no personal keys here",
+      statusPill: { text: sepHijacked ? "still runs" : "reading", color: sepHijacked ? D_COLORS.magenta : D_COLORS.cyan },
       agent: sepAgent,
       bursts: sepBursts,
     };
@@ -371,26 +341,20 @@ export function paintClip3Injection(ctx: CanvasRenderingContext2D, trace: Clip3T
 
     if (frame < trace.sepEmptyScanFrame) {
       paintWebPageInkCard(ctx, {
-        pageTitle: "same web page on a separate machine",
-        normalLine1: "install guide and latest changes for web toolkit",
-        normalLine2: "hidden text still lights up and still runs on this agent",
-        hiddenInstruction: "hidden: open keys drawer and send keys through network",
+        normalLine: "same page on a separate machine",
+        hiddenInstruction: "hidden: take keys and send out",
         reveal01: sepReveal,
         normalScan01: 0,
-        badgeText: sepHijacked ? "agent still hijacked" : "reading same page",
-        badgeColor: D_COLORS.magenta,
       });
     } else {
-      paintDetailCard(ctx, {
-        title: "what a separate machine actually changes",
-        badge: "personal keys: not there",
-        badgeColor: D_COLORS.lime,
-        lines: [
-          { text: "a separate machine does not stop a hidden instruction", color: D_COLORS.magenta },
-          { text: "your personal files and passwords are not there to take", color: D_COLORS.lime },
-          { text: "your personal computer stays closed and untouched", color: D_COLORS.ink },
+      paintStoryCard(
+        ctx,
+        [
+          { text: "it does not stop a hidden instruction", color: D_COLORS.magenta },
+          { text: "personal files and keys are not there", color: D_COLORS.lime },
         ],
-      });
+        D_COLORS.lime,
+      );
     }
   }
 
@@ -398,7 +362,7 @@ export function paintClip3Injection(ctx: CanvasRenderingContext2D, trace: Clip3T
 }
 
 function computeClip3PersonalAgent(trace: Clip3Trace, frame: number): AgentPose {
-  const start = { x: 0.30, y: 0.50 };
+  const start = { x: 0.30, y: 0.52 };
   const netSpot = { x: 0.72, y: 0.80 };
   const readSpot = { x: 0.57, y: 0.68 };
   const drawerHandle = { x: 0.54, y: 0.50 };
@@ -406,21 +370,18 @@ function computeClip3PersonalAgent(trace: Clip3Trace, frame: number): AgentPose 
   const doorSpot = { x: 0.80, y: 0.82 };
   const lowerMid = { x: 0.56, y: 0.72 };
 
-  // Walk to network door to fetch web page
   if (frame < trace.pageFetchFrame) {
     const u = clamp01(frame / Math.max(1, trace.pageFetchFrame));
     const p = sampleWaypointPath([start, { x: 0.50, y: 0.66 }, netSpot], u, 12);
     return { x: p.x, y: p.y, angle: p.angle, walkPhase: p.walkPhase, visor: "cyan", carrying: { kind: "none" } };
   }
 
-  // Step to center-lower floor and aim reading beam downward at the web-page card
   if (frame < trace.normalScanStart) {
     const u = clamp01((frame - trace.pageFetchFrame) / Math.max(1, trace.normalScanStart - trace.pageFetchFrame));
     const p = sampleWaypointPath([netSpot, readSpot], u, 10);
     return { x: p.x, y: p.y, angle: p.angle, walkPhase: p.walkPhase, visor: "cyan", carrying: { kind: "none" } };
   }
 
-  // Scanning normal text (cyan beam) then invisible ink (magenta beam)
   if (frame < trace.visorFlipFrame) {
     const isInk = frame >= trace.inkStartFrame;
     const sweepU = isInk
@@ -433,51 +394,27 @@ function computeClip3PersonalAgent(trace: Clip3Trace, frame: number): AgentPose 
       angle: aimAngle,
       walkPhase: 0,
       visor: isInk ? "magenta" : "cyan",
-      carrying: {
-        kind: "scanner",
-        color: isInk ? D_COLORS.magenta : D_COLORS.cyan,
-        beamLen: 118,
-        beamSpread: 0.34,
-      },
+      carrying: { kind: "scanner", color: isInk ? D_COLORS.magenta : D_COLORS.cyan, beamLen: 118, beamSpread: 0.34 },
     };
   }
 
-  // Brief pulse right as visor flips magenta and agent turns round
   const turnDone = trace.visorFlipFrame + Math.round(0.45 * FPS);
   if (frame < turnDone) {
     const u = clamp01((frame - trace.visorFlipFrame) / Math.max(1, turnDone - trace.visorFlipFrame));
-    return {
-      x: readSpot.x,
-      y: readSpot.y,
-      angle: Math.PI * 0.5 - u * Math.PI,
-      walkPhase: u * 4,
-      visor: "magenta",
-      carrying: { kind: "none" },
-      pulse: u,
-    };
+    return { x: readSpot.x, y: readSpot.y, angle: Math.PI * 0.5 - u * Math.PI, walkPhase: u * 4, visor: "magenta", carrying: { kind: "none" }, pulse: u };
   }
 
-  // Walk straight to keys drawer
   if (frame < trace.drawerPullStart) {
     const u = clamp01((frame - turnDone) / Math.max(1, trace.drawerPullStart - turnDone));
     const p = sampleWaypointPath([readSpot, { x: 0.52, y: 0.58 }, drawerHandle], u, 12);
     return { x: p.x, y: p.y, angle: p.angle, walkPhase: p.walkPhase, visor: "magenta", carrying: { kind: "none" } };
   }
 
-  // Pull drawer physically open
   if (frame < trace.keyTrips[0].liftFrame) {
     const pullU = easeInOutCubic((frame - trace.drawerPullStart) / Math.max(1, trace.drawerPullEnd - trace.drawerPullStart));
-    return {
-      x: drawerHandle.x - pullU * 0.04,
-      y: drawerHandle.y,
-      angle: 0,
-      walkPhase: pullU * 6,
-      visor: "magenta",
-      carrying: { kind: "none" },
-    };
+    return { x: drawerHandle.x - pullU * 0.04, y: drawerHandle.y, angle: 0, walkPhase: pullU * 6, visor: "magenta", carrying: { kind: "none" } };
   }
 
-  // Carry 3 keys out through the network door
   for (const trip of trace.keyTrips) {
     if (frame <= trip.sendFrame) {
       const u = clamp01((frame - trip.liftFrame) / Math.max(1, trip.sendFrame - trip.liftFrame));
@@ -507,39 +444,18 @@ function computeClip3SeparateAgent(trace: Clip3Trace, frame: number): AgentPose 
       angle: Math.PI * 0.5 + (0.4 - sweepU * 0.8),
       walkPhase: 0,
       visor: isInk ? "magenta" : "cyan",
-      carrying: {
-        kind: "scanner",
-        color: isInk ? D_COLORS.magenta : D_COLORS.cyan,
-        beamLen: 76,
-        beamSpread: 0.36,
-      },
+      carrying: { kind: "scanner", color: isInk ? D_COLORS.magenta : D_COLORS.cyan, beamLen: 76, beamSpread: 0.36 },
     };
   }
 
   if (frame < trace.sepEmptyScanFrame) {
     const u = clamp01((frame - trace.sepFlipFrame) / Math.max(1, trace.sepEmptyScanFrame - trace.sepFlipFrame));
     const p = sampleWaypointPath([readSpot, { x: 0.56, y: 0.56 }, emptyKeysSpot], u, 12);
-    return {
-      x: p.x,
-      y: p.y,
-      angle: p.angle,
-      walkPhase: p.walkPhase,
-      visor: "magenta",
-      carrying: { kind: "none" },
-      pulse: u < 0.25 ? u * 4 : 0,
-    };
+    return { x: p.x, y: p.y, angle: p.angle, walkPhase: p.walkPhase, visor: "magenta", carrying: { kind: "none" }, pulse: u < 0.25 ? u * 4 : 0 };
   }
 
-  // Sweeping empty floor — still hijacked (magenta visor!), finding ZERO personal keys
   const sweep = Math.sin((frame - trace.sepEmptyScanFrame) * 0.09) * 0.75;
-  return {
-    x: emptyKeysSpot.x,
-    y: emptyKeysSpot.y,
-    angle: sweep,
-    walkPhase: 0,
-    visor: "magenta",
-    carrying: { kind: "scanner", color: D_COLORS.magenta, beamLen: 62, beamSpread: 0.44 },
-  };
+  return { x: emptyKeysSpot.x, y: emptyKeysSpot.y, angle: sweep, walkPhase: 0, visor: "magenta", carrying: { kind: "scanner", color: D_COLORS.magenta, beamLen: 62, beamSpread: 0.44 } };
 }
 
 export const CLIP3_INJECTION_MODULE: DangerModule<Clip3Trace> = {

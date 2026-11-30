@@ -38,7 +38,6 @@ function addTone(
   for (let i = 0; i < count; i++) {
     const idx = start + i;
     if (idx < 0 || idx >= buf.totalSamples) continue;
-    const t = i / DANGER_SR;
     const u = i / count;
     const f = f1 + (f0 - f1) * Math.exp(-u * 5.2);
     phase += (2 * Math.PI * f) / DANGER_SR;
@@ -138,39 +137,43 @@ export function synthesizeDangerWav(
       case "pickup":
         addTone(buf, t, 0.075, 520 * p, 740 * p, 0.13 * g, pan, 0.3, 0.002);
         break;
-      case "ssdWrite":
-        // Tactile flash-cell thump + solid-state click
-        addTone(buf, t, 0.11, 165 * p, 88 * p, 0.22 * g, pan, 0.22, 0.002);
-        addTone(buf, t, 0.045, 920 * p, 640 * p, 0.11 * g, pan, 0.35, 0.001);
+      case "diskWrite":
+        // Tactile block-slot drop + solid-state click rising gently as disk fills
+        addTone(buf, t, 0.12, 175 * p, 96 * p, 0.22 * g, pan, 0.22, 0.002);
+        addTone(buf, t, 0.045, 860 * p, 620 * p, 0.11 * g, pan, 0.35, 0.001);
+        break;
+      case "diskFull":
+        // Unmistakable heavy lock-out double tone when disk hits 100%
+        addTone(buf, t, 0.32, 165, 72, 0.32 * g, pan, 0.32, 0.004);
+        addTone(buf, t + 0.09, 0.36, 260, 175, 0.22 * g, pan, 0.38, 0.003);
+        break;
+      case "diskBounce":
+        // Physical ricochet thud when a build block or saved document bounces off the full disk wall
+        addTone(buf, t, 0.18, 310 * p, 140 * p, 0.26 * g, pan, 0.35, 0.002);
+        addTone(buf, t + 0.09, 0.14, 185 * p, 120 * p, 0.18 * g, pan * 0.7, 0.25, 0.002);
+        break;
+      case "crawlTick":
+        // Slow stuttering mechanical tick when the laptop crawls on a full disk
+        addTone(buf, t, 0.075, 290 * p, 240 * p, 0.12 * g, pan, 0.2, 0.003);
         break;
       case "buildFail":
-        // Clear low two-note error buzz
         addTone(buf, t, 0.14, 195 * p, 175 * p, 0.2 * g, pan, 0.45, 0.003);
         addTone(buf, t + 0.11, 0.18, 148 * p, 128 * p, 0.22 * g, pan, 0.45, 0.003);
         break;
-      case "swapSpill":
-        // Deep hydraulic latch + rumble when memory fills and swap spills
-        addTone(buf, t, 0.36, 130 * p, 58 * p, 0.3 * g, pan, 0.3, 0.005);
-        addFilteredNoise(buf, t, 0.22, 0.14 * g, pan, evSeed, 0.18);
-        break;
       case "shred":
-        // Crisp mechanical snip + paper tear
         addFilteredNoise(buf, t, 0.095, 0.26 * g, pan, evSeed, 0.55);
         addTone(buf, t, 0.06, 680 * p, 310 * p, 0.12 * g, pan, 0.4, 0.001);
         break;
       case "drawerOpen":
-        // Metallic rail slide + brass latch click
         addFilteredNoise(buf, t, 0.28, 0.16 * g, pan, evSeed, 0.26);
         addTone(buf, t + 0.02, 0.08, 420, 560, 0.11 * g, pan, 0.28, 0.003);
         addTone(buf, t + 0.24, 0.07, 840, 620, 0.14 * g, pan, 0.35, 0.002);
         break;
       case "keyLift":
-        // Bright brass key chime
         addTone(buf, t, 0.26, 1180 * p, 1175 * p, 0.17 * g, pan, 0.42, 0.002);
         addTone(buf, t + 0.028, 0.24, 1765 * p, 1760 * p, 0.12 * g, pan, 0.3, 0.002);
         break;
       case "doorSend":
-        // Hollow door swing whoosh + outbound transmission ping
         addFilteredNoise(buf, t, 0.22, 0.15 * g, pan, evSeed, 0.22);
         addTone(buf, t + 0.06, 0.22, 760 * p, 420 * p, 0.2 * g, pan, 0.22, 0.003);
         addTone(buf, t + 0.16, 0.24, 520 * p, 290 * p, 0.15 * g, Math.min(1, pan + 0.25), 0.18, 0.003);
@@ -179,30 +182,24 @@ export function synthesizeDangerWav(
         addTone(buf, t, 0.04, 720 * p, 760 * p, 0.075 * g, pan, 0.2, 0.002);
         break;
       case "inkReveal":
-        // Eerie shimmering reveal sweep as invisible ink ignites
         addShimmerSweep(buf, t, 1.35, 340 * p, 780 * p, 0.24 * g, pan);
         break;
       case "visorFlip":
-        // Crisp low-to-high hijack switch tone
         addTone(buf, t, 0.12, 260, 250, 0.2 * g, pan, 0.35, 0.002);
         addTone(buf, t + 0.08, 0.28, 690, 640, 0.22 * g, pan, 0.4, 0.003);
         break;
       case "emptySonar":
-        // Neutral hollow sonar ping showing empty floor (no keys there)
         addTone(buf, t, 0.32, 392, 390, 0.14 * g, pan, 0.15, 0.005);
         addTone(buf, t + 0.28, 0.34, 330, 328, 0.12 * g, pan, 0.15, 0.005);
         break;
       case "splitOpen":
-        // Clean harmonic glass glide into separate-machine comparison
         addShimmerSweep(buf, t, 0.65, 261.63, 523.25, 0.19 * g, 0);
         addTone(buf, t + 0.1, 0.7, 392.0, 392.0, 0.13 * g, 0.25, 0.18, 0.02);
         break;
       case "beatShift":
-        // Tight crisp chapter chime for the 20s cut
         addTone(buf, t, 0.18, 440 * p, 587.33 * p, 0.18 * g, 0, 0.2, 0.003);
         break;
       case "closingChord": {
-        // Calm warm resolving chord sustaining cleanly through the closing line into the end card
         const notes = [261.63, 329.63, 392.0, 493.88, 523.25];
         for (let n = 0; n < notes.length; n++) {
           const notePan = -0.45 + (0.9 * n) / (notes.length - 1);

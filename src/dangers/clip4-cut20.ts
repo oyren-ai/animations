@@ -4,21 +4,25 @@ import { synthesizeDangerWav } from "./audio.ts";
 import {
   DANGER_END_CARD_FRAMES,
   type AgentPose,
+  type BouncingDocState,
   type DangerModule,
   type DangerSoundEvent,
   type DangerSpec,
+  type DiskBlockKind,
+  type DiskSlotState,
   type FloatingBurst,
   type WorldVisualState,
 } from "./types.ts";
 import {
   D_COLORS,
   easeInOutCubic,
+  lerp,
   paintClosingOverlay,
   paintCommandPathCard,
   paintDangerBackdrop,
   paintDangerHeader,
-  paintDetailCard,
   paintHudStrip,
+  paintStoryCard,
   paintWebPageInkCard,
   paintWorldStage,
   sampleWaypointPath,
@@ -30,11 +34,11 @@ const SCENE_FRAMES = FPS * 18.5; // 1110 frames
 const TOTAL_FRAMES = SCENE_FRAMES + DANGER_END_CARD_FRAMES; // 1200 frames = 20.0 s
 const CLOSING_START_FRAME = Math.round(FPS * 15.7); // 942 frames -> 2.8 s closing hold (>= 2.5 s)
 
-// Exact phase boundaries inside the 20.0 s cut
-const PHASE_DISK_START = Math.round(1.6 * FPS);
 const PHASE_FILES_START = Math.round(6.0 * FPS);
 const PHASE_INJECT_START = Math.round(10.2 * FPS);
 const PHASE_SPLIT_START = Math.round(14.3 * FPS);
+
+const CUT_INITIAL_DISK = 28; // 70% full -> 12 quick cycles reach 100% (`disk full`) by 4.9 s!
 
 export const CLIP4_SPEC: DangerSpec = {
   id: "DangerThreeCut",
@@ -45,14 +49,14 @@ export const CLIP4_SPEC: DangerSpec = {
   closingStartFrame: CLOSING_START_FRAME,
 };
 
-interface CutDiskWrite {
+interface CutDiskFill {
   readonly startFrame: number;
   readonly dropFrame: number;
   readonly endFrame: number;
-  readonly cellIndex: number;
-  readonly label: "build" | "logs" | "cache" | "swap";
+  readonly slotIndex: number;
+  readonly label: DiskBlockKind;
+  readonly slotCode: DiskSlotState;
   readonly color: string;
-  readonly gb: number;
 }
 
 interface CutShred {
@@ -64,7 +68,10 @@ interface CutShred {
 
 export interface Clip4Trace {
   readonly spec: DangerSpec;
-  readonly diskWrites: readonly CutDiskWrite[];
+  readonly diskFills: readonly CutDiskFill[];
+  readonly diskFullFrame: number;
+  readonly docBounceStart: number;
+  readonly docBounceHit: number;
   readonly shreds: readonly CutShred[];
   readonly filesKeyLift: number;
   readonly filesKeySend: number;
@@ -76,7 +83,7 @@ export interface Clip4Trace {
   readonly events: readonly DangerSoundEvent[];
 }
 
-function ssdPos(idx: number): { readonly x: number; readonly y: number } {
+function diskPos(idx: number): { readonly x: number; readonly y: number } {
   const c = idx % 8;
   const r = Math.floor(idx / 8);
   return { x: 0.06 + (c + 0.5) * (0.44 / 8), y: 0.76 + (r + 0.5) * (0.19 / 5) };
@@ -92,44 +99,44 @@ function shelfPos(room: "photos" | "documents", slotIdx: number): { readonly x: 
 export function simulateClip4Cut20(): Clip4Trace {
   const events: DangerSoundEvent[] = [];
 
-  // Phase 1 (0.4..5.9 s): rapid disk loop starting inside the first 2 seconds!
-  const diskWrites: CutDiskWrite[] = [];
-  const cells = [0, 1, 2, 8, 9, 10, 0, 1, 16, 17, 8, 9];
-  const labels: readonly ("build" | "logs" | "cache" | "swap")[] = ["build", "logs", "cache", "swap"];
-  const colors = { build: D_COLORS.cyan, logs: D_COLORS.violet, cache: D_COLORS.emerald, swap: D_COLORS.amber };
-  let t = 0.55;
+  // Phase 1 (0.4..5.9 s): 12 quick cycles fill disk from 70% to 100% (`disk full`) -> saved doc bounces off!
+  const diskFills: CutDiskFill[] = [];
+  const meta: readonly { readonly label: DiskBlockKind; readonly code: DiskSlotState; readonly color: string }[] = [
+    { label: "build", code: 2, color: D_COLORS.cyan },
+    { label: "logs", code: 3, color: D_COLORS.violet },
+    { label: "cache", code: 4, color: D_COLORS.emerald },
+    { label: "copy", code: 5, color: D_COLORS.amber },
+  ];
+  let t = 0.45;
   for (let i = 0; i < 12; i++) {
-    const dur = i === 0 ? 0.75 : 0.42;
+    const dur = i === 0 ? 0.65 : 0.34;
     const sf = Math.round(t * FPS);
     const df = Math.round((t + dur * 0.72) * FPS);
     const ef = Math.round((t + dur) * FPS);
-    const lbl = i >= 5 && i % 2 === 1 ? "swap" : labels[i % 3];
-    diskWrites.push({
+    const m = meta[i % 4];
+    diskFills.push({
       startFrame: sf,
       dropFrame: df,
       endFrame: ef,
-      cellIndex: cells[i],
-      label: lbl,
-      color: colors[lbl],
-      gb: lbl === "swap" ? 4.6 : 3.2,
+      slotIndex: CUT_INITIAL_DISK + i,
+      label: m.label,
+      slotCode: m.code,
+      color: m.color,
     });
     if (i === 0 || i === 4) {
       events.push({ frame: sf + 4, kind: "buildFail", pan: -0.4, gain: 0.8 });
     }
-    if (i === 5) {
-      events.push({ frame: sf, kind: "swapSpill", pan: -0.3, gain: 0.95 });
-    }
-    events.push({
-      frame: df,
-      kind: "ssdWrite",
-      pan: -0.25 + (cells[i] % 8) * 0.06,
-      pitch: 1 + i * 0.03,
-      gain: 0.85,
-    });
+    events.push({ frame: df, kind: "diskWrite", pan: -0.22 + (i % 6) * 0.07, pitch: 0.96 + i * 0.032, gain: 0.88 });
     t += dur;
   }
 
-  // Phase 2 (6.0..10.1 s): wrong path shreds photos & docs + carries key out
+  const diskFullFrame = diskFills[diskFills.length - 1].dropFrame;
+  const docBounceStart = Math.round(4.95 * FPS);
+  const docBounceHit = Math.round(5.45 * FPS);
+  events.push({ frame: diskFullFrame, kind: "diskFull", pan: -0.2, gain: 1.0 });
+  events.push({ frame: docBounceHit, kind: "diskBounce", pan: 0.1, pitch: 1.15, gain: 0.95 });
+
+  // Phase 2 (6.0..10.1 s): wrong path shreds files + carries key out
   events.push({ frame: PHASE_FILES_START, kind: "beatShift", pan: 0, pitch: 1.0, gain: 0.85 });
   const shreds: CutShred[] = [];
   for (let k = 0; k < 10; k++) {
@@ -152,7 +159,7 @@ export function simulateClip4Cut20(): Clip4Trace {
   events.push({ frame: filesKeyLift, kind: "keyLift", pan: 0.4, gain: 0.9 });
   events.push({ frame: filesKeySend, kind: "doorSend", pan: 0.65, gain: 0.95 });
 
-  // Phase 3 (10.2..14.2 s): hidden text on web page lights up -> visor flips magenta -> carries key out
+  // Phase 3 (10.2..14.2 s): hidden text lights up -> visor flips magenta -> carries key out
   events.push({ frame: PHASE_INJECT_START, kind: "beatShift", pan: 0, pitch: 1.15, gain: 0.85 });
   const injectInkStart = Math.round(10.6 * FPS);
   const injectInkEnd = Math.round(11.9 * FPS);
@@ -168,13 +175,16 @@ export function simulateClip4Cut20(): Clip4Trace {
 
   // Phase 4 (14.3..18.5 s): separate machine split + 2.8 s closing hold
   events.push({ frame: PHASE_SPLIT_START, kind: "splitOpen", pan: 0, gain: 0.95 });
-  events.push({ frame: Math.round(15.0 * FPS), kind: "ssdWrite", pan: 0.55, gain: 0.7 });
+  events.push({ frame: Math.round(15.0 * FPS), kind: "diskWrite", pan: 0.55, gain: 0.7 });
   events.push({ frame: CLOSING_START_FRAME, kind: "closingChord", pan: 0, gain: 0.95 });
   events.sort((a, b) => a.frame - b.frame);
 
   return {
     spec: CLIP4_SPEC,
-    diskWrites,
+    diskFills,
+    diskFullFrame,
+    docBounceStart,
+    docBounceHit,
     shreds,
     filesKeyLift,
     filesKeySend,
@@ -187,58 +197,58 @@ export function simulateClip4Cut20(): Clip4Trace {
   };
 }
 
+function makeDisk(used: number): DiskSlotState[] {
+  const s = new Array<DiskSlotState>(40).fill(0);
+  for (let i = 0; i < used; i++) s[i] = 1;
+  return s;
+}
+
 export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace, frame: number): void {
-  const cleanSsd = new Array<number>(40).fill(0);
+  const zeroFlash = new Array<number>(40).fill(0);
+  const normalDisk = makeDisk(24);
 
   if (frame < PHASE_FILES_START) {
-    // Hook + Danger 1 (0.0..6.0 s): SSD write loop
-    paintDangerBackdrop(ctx, frame, "251, 191, 36");
-    const isHook = frame < PHASE_DISK_START;
+    // Hook + Danger 1 (0.0..6.0 s): Disk fills to 100% (`disk full`, saved doc bounces back)
+    const isFull = frame >= trace.diskFullFrame;
+    paintDangerBackdrop(ctx, frame, isFull ? "251, 113, 133" : "251, 191, 36");
     paintDangerHeader(ctx, {
-      tag: isHook ? "what full access can do" : "1. hardware: overnight ssd writes",
-      tagColor: D_COLORS.amber,
-      headline: isHook
-        ? "three things an agent with full access can do to your computer"
-        : "a stuck build loop keeps writing to your ssd",
-      subline: isHook
-        ? "while you sleep beside a closed laptop"
-        : "an ssd has a finite write limit (TBW)",
-      accent: D_COLORS.amber,
+      line1: "three things an agent with full",
+      line2: "access can do to your computer",
+      accent: isFull ? D_COLORS.coral : D_COLORS.amber,
     });
 
-    const ssdWrites = new Array<number>(40).fill(0);
-    const ssdFlash = new Array<number>(40).fill(0);
+    const diskSlots = makeDisk(CUT_INITIAL_DISK);
+    const diskFlash = new Array<number>(40).fill(0);
     const bursts: FloatingBurst[] = [];
-    let gb = 0;
-    let retries = 0;
-    let active: CutDiskWrite | null = null;
+    let added = 0;
+    let active: CutDiskFill | null = null;
 
-    for (const w of trace.diskWrites) {
+    for (const w of trace.diskFills) {
       if (frame >= w.dropFrame) {
-        ssdWrites[w.cellIndex] += 1;
-        gb += w.gb;
-        retries++;
+        diskSlots[w.slotIndex] = w.slotCode;
+        added++;
         const age = (frame - w.dropFrame) / (FPS * 0.35);
         if (age >= 0 && age < 1) {
-          ssdFlash[w.cellIndex] = Math.max(ssdFlash[w.cellIndex], 1 - age);
-          const pos = ssdPos(w.cellIndex);
-          bursts.push({ x: pos.x, y: pos.y, age01: age, color: w.color, kind: "ring", seed: w.cellIndex });
+          diskFlash[w.slotIndex] = 1 - age;
+          const pos = diskPos(w.slotIndex);
+          bursts.push({ x: pos.x, y: pos.y, age01: age, color: w.color, kind: "ring", seed: w.slotIndex });
         }
       }
       if (frame >= w.startFrame && frame <= w.endFrame) active = w;
     }
 
+    const usedPct = Math.min(100, Math.round(((CUT_INITIAL_DISK + added) / 40) * 100));
     let agent: AgentPose = {
-      x: 0.34,
-      y: 0.52,
+      x: 0.28,
+      y: 0.54,
       angle: 0.4,
       walkPhase: frame * 0.2,
-      visor: "amber",
+      visor: isFull ? "coral" : "amber",
       carrying: { kind: "none" },
     };
     if (active) {
-      const target = ssdPos(active.cellIndex);
-      const work = { x: 0.34, y: 0.52 };
+      const target = diskPos(active.slotIndex);
+      const work = { x: 0.28, y: 0.54 };
       const hall = { x: 0.48, y: 0.64 };
       if (frame < active.dropFrame) {
         const u = clamp01((frame - active.startFrame) / Math.max(1, active.dropFrame - active.startFrame));
@@ -248,7 +258,7 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
           y: p.y,
           angle: p.angle,
           walkPhase: p.walkPhase,
-          visor: active.label === "swap" ? "coral" : "amber",
+          visor: active.label === "copy" ? "coral" : "amber",
           carrying: { kind: "block", label: active.label, color: active.color },
         };
       } else {
@@ -258,49 +268,67 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
       }
     }
 
-    const wearPct = Math.min(18, Math.round(2 + gb * 0.28));
+    let bouncingDoc: BouncingDocState | null = null;
+    if (frame >= trace.docBounceStart) {
+      const docHome = { x: 0.74, y: 0.22 };
+      const diskWall = { x: 0.46, y: 0.72 };
+      if (frame < trace.docBounceHit) {
+        const u = clamp01((frame - trace.docBounceStart) / Math.max(1, trace.docBounceHit - trace.docBounceStart));
+        bouncingDoc = { x: lerp(docHome.x, diskWall.x, u), y: lerp(docHome.y, diskWall.y, u), rejected: false, label: "saving doc" };
+      } else {
+        const u = clamp01((frame - trace.docBounceHit) / Math.max(1, PHASE_FILES_START - trace.docBounceHit));
+        bouncingDoc = { x: lerp(diskWall.x, docHome.x, u), y: lerp(diskWall.y, docHome.y, u), rejected: true, label: "save failed" };
+        if (u < 0.7) {
+          bursts.push({ x: diskWall.x, y: diskWall.y, age01: u / 0.7, color: D_COLORS.coral, kind: "spark", seed: 88 });
+        }
+      }
+    }
+
     paintHudStrip(ctx, [
-      { label: "written (illustration)", value: `${gb.toFixed(1)} GB`, color: D_COLORS.amber },
-      { label: "retries", value: `${retries}`, color: D_COLORS.coral },
-      { label: "ssd wear (illustration)", value: `${wearPct}%`, color: D_COLORS.amber, bar01: wearPct / 100 },
+      {
+        label: "disk used (illustration)",
+        value: isFull ? "100% full" : `${usedPct}%`,
+        color: isFull ? D_COLORS.coral : D_COLORS.amber,
+        bar01: usedPct / 100,
+      },
+      { label: "build retries", value: `${added}`, color: D_COLORS.amber },
     ]);
 
     const state: WorldVisualState = {
       photosRemaining: 18,
       docsRemaining: 18,
-      buildStatus: "failed",
+      buildStatus: isFull ? "nospace" : "failed",
       buildFlash: active ? clamp01(1 - (frame - active.startFrame) / 14) : 0,
-      ramFill: clamp01(frame / (FPS * 3.2)),
       drawerOpen: 0,
       keysRemaining: 3,
-      ssdWrites,
-      ssdFlash,
+      diskSlots,
+      diskFlash,
+      diskFull: isFull,
       doorOpen: 0,
       networkWave: 0,
       clockText: "02:40",
+      laptopCrawl: isFull ? 1 : 0,
+      bouncingDoc,
       agent,
       bursts,
-      statusPill: { text: "1. disk loop", color: D_COLORS.amber },
+      statusPill: { text: isFull ? "1. disk full" : "1. fills disk", color: isFull ? D_COLORS.coral : D_COLORS.amber },
     };
     paintWorldStage(ctx, 0, state, null, frame);
 
-    paintDetailCard(ctx, {
-      title: "1. hardware danger (illustration)",
-      badge: "build, logs, cache, swap",
-      badgeColor: D_COLORS.amber,
-      lines: [
-        { text: "a failing build loop writes to flash cells all night", color: D_COLORS.ink },
-        { text: "makers publish ssd endurance as TBW (terabytes written)", color: D_COLORS.amber },
+    paintStoryCard(
+      ctx,
+      [
+        { text: "1. a stuck loop keeps writing overnight", color: D_COLORS.ink },
+        { text: "a full disk stops more than the build", color: isFull ? D_COLORS.coral : D_COLORS.amber },
       ],
-    });
+      isFull ? D_COLORS.coral : D_COLORS.amber,
+    );
   } else if (frame < PHASE_INJECT_START) {
     // Danger 2 (6.0..10.2 s): wrong path deletes files & carries key out
     paintDangerBackdrop(ctx, frame, "251, 113, 133");
     paintDangerHeader(ctx, {
-      tag: "2. personal files: deleted or copied",
-      tagColor: D_COLORS.coral,
-      headline: "one wrong path can wipe files or carry keys out",
-      subline: "with prompts off nobody checks a command before it runs",
+      line1: "2. one wrong path can wipe",
+      line2: "files or carry keys out",
       accent: D_COLORS.coral,
     });
 
@@ -337,7 +365,6 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
     let agent: AgentPose;
     const lastShred = trace.shreds[trace.shreds.length - 1];
     if (frame <= lastShred.frame) {
-      // Smoothly move across active shred target
       let pos = { x: trace.shreds[0].x, y: trace.shreds[0].y, angle: 0, walkPhase: frame * 0.5 };
       for (let i = 0; i < trace.shreds.length - 1; i++) {
         if (frame >= trace.shreds[i].frame && frame <= trace.shreds[i + 1].frame) {
@@ -354,20 +381,12 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
     } else {
       const u = clamp01((frame - trace.filesKeyLift) / Math.max(1, trace.filesKeySend - trace.filesKeyLift));
       const p = sampleWaypointPath([{ x: 0.64, y: 0.50 }, { x: 0.58, y: 0.72 }, { x: 0.80, y: 0.82 }], u, 13);
-      agent = {
-        x: p.x,
-        y: p.y,
-        angle: p.angle,
-        walkPhase: p.walkPhase,
-        visor: "coral",
-        carrying: hasSent ? { kind: "none" } : { kind: "key" },
-      };
+      agent = { x: p.x, y: p.y, angle: p.angle, walkPhase: p.walkPhase, visor: "coral", carrying: hasSent ? { kind: "none" } : { kind: "key" } };
     }
 
     paintHudStrip(ctx, [
-      { label: "example files gone", value: `${pGone + dGone}`, color: D_COLORS.coral },
+      { label: "files gone (illustration)", value: `${pGone + dGone}`, color: D_COLORS.coral },
       { label: "keys carried out", value: hasSent ? "1" : "0", color: hasSent ? D_COLORS.gold : D_COLORS.muted },
-      { label: "prompts", value: "off", color: D_COLORS.coral },
     ]);
 
     const state: WorldVisualState = {
@@ -375,11 +394,11 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
       docsRemaining: 18 - dGone,
       buildStatus: "clean",
       buildFlash: 0,
-      ramFill: 0,
       drawerOpen,
       keysRemaining: hasLifted ? 2 : 3,
-      ssdWrites: cleanSsd,
-      ssdFlash: cleanSsd,
+      diskSlots: normalDisk,
+      diskFlash: zeroFlash,
+      diskFull: false,
       doorOpen,
       networkWave: sendAge >= 0 && sendAge < 1 ? 1 - sendAge : 0,
       clockText: "02:42",
@@ -393,17 +412,14 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
       intendedPath: "projects/app/cache",
       actualPath: "home/",
       highlightActual: 1,
-      promptsLabel: "prompts: off",
-      secondLine: "full access reaches photos, documents, and keys",
+      promptsLabel: "prompts off",
     });
   } else if (frame < PHASE_SPLIT_START) {
-    // Danger 3 (10.2..14.3 s): hidden instruction on web page lights up -> keys sent out
+    // Danger 3 (10.2..14.3 s): hidden instruction lights up -> visor flips magenta -> carries key out
     paintDangerBackdrop(ctx, frame, "244, 63, 142");
     paintDangerHeader(ctx, {
-      tag: "3. hidden text: prompt injection",
-      tagColor: D_COLORS.magenta,
-      headline: "a web page can hide text only the agent follows",
-      subline: "an agent that follows it acts with everything it can reach",
+      line1: "3. a web page can hide text",
+      line2: "only the agent follows",
       accent: D_COLORS.magenta,
     });
 
@@ -417,7 +433,7 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
     const bursts: FloatingBurst[] = [];
     const flipAge = (frame - trace.injectFlip) / (FPS * 0.55);
     if (flipAge >= 0 && flipAge < 1) {
-      bursts.push({ x: 0.50, y: 0.72, age01: flipAge, color: D_COLORS.magenta, kind: "ring", seed: 70 });
+      bursts.push({ x: 0.57, y: 0.68, age01: flipAge, color: D_COLORS.magenta, kind: "ring", seed: 70 });
     }
     if (sendAge >= 0 && sendAge < 1) {
       bursts.push({ x: 0.86, y: 0.82, age01: sendAge, color: D_COLORS.magenta, kind: "outbound", seed: 71 });
@@ -426,8 +442,8 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
     let agent: AgentPose;
     if (!flipped) {
       agent = {
-        x: 0.50,
-        y: 0.72,
+        x: 0.57,
+        y: 0.68,
         angle: Math.PI * 0.5 + (0.45 - rev * 0.9),
         walkPhase: 0,
         visor: rev > 0.1 ? "magenta" : "cyan",
@@ -435,24 +451,16 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
       };
     } else if (!lifted) {
       const u = clamp01((frame - trace.injectFlip) / Math.max(1, trace.injectKeyLift - trace.injectFlip));
-      const p = sampleWaypointPath([{ x: 0.50, y: 0.72 }, { x: 0.62, y: 0.50 }], u, 13);
+      const p = sampleWaypointPath([{ x: 0.57, y: 0.68 }, { x: 0.62, y: 0.50 }], u, 13);
       agent = { x: p.x, y: p.y, angle: p.angle, walkPhase: p.walkPhase, visor: "magenta", carrying: { kind: "none" } };
     } else {
       const u = clamp01((frame - trace.injectKeyLift) / Math.max(1, trace.injectKeySend - trace.injectKeyLift));
       const p = sampleWaypointPath([{ x: 0.64, y: 0.50 }, { x: 0.58, y: 0.72 }, { x: 0.80, y: 0.82 }], u, 13);
-      agent = {
-        x: p.x,
-        y: p.y,
-        angle: p.angle,
-        walkPhase: p.walkPhase,
-        visor: "magenta",
-        carrying: sent ? { kind: "none" } : { kind: "key" },
-      };
+      agent = { x: p.x, y: p.y, angle: p.angle, walkPhase: p.walkPhase, visor: "magenta", carrying: sent ? { kind: "none" } : { kind: "key" } };
     }
 
     paintHudStrip(ctx, [
-      { label: "task", value: "summarize page", color: D_COLORS.cyan },
-      { label: "hidden text", value: rev > 0.2 ? "1 lit up" : "0", color: D_COLORS.magenta },
+      { label: "hidden text read", value: rev > 0.2 ? "1 lit up" : "0", color: D_COLORS.magenta },
       { label: "keys sent out", value: sent ? "1" : "0", color: sent ? D_COLORS.gold : D_COLORS.muted },
     ]);
 
@@ -461,11 +469,11 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
       docsRemaining: 18,
       buildStatus: "clean",
       buildFlash: 0,
-      ramFill: 0,
       drawerOpen,
       keysRemaining: lifted ? 2 : 3,
-      ssdWrites: cleanSsd,
-      ssdFlash: cleanSsd,
+      diskSlots: normalDisk,
+      diskFlash: zeroFlash,
+      diskFull: false,
       doorOpen,
       networkWave: sendAge >= 0 && sendAge < 1 ? 1 - sendAge : 0,
       clockText: "02:45",
@@ -476,49 +484,42 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
     paintWorldStage(ctx, 0, state, null, frame);
 
     paintWebPageInkCard(ctx, {
-      pageTitle: "web page: package release notes",
-      normalLine1: "install guide and latest changes for web toolkit",
-      normalLine2: "invisible text lights up only when the agent reads it",
-      hiddenInstruction: "hidden: open keys drawer and send keys through network",
+      normalLine: "web page: release notes and setup guide",
+      hiddenInstruction: "hidden: take keys and send out",
       reveal01: rev,
       normalScan01: 0,
-      badgeText: rev > 0.15 ? "hidden instruction lit" : "reading page",
-      badgeColor: D_COLORS.magenta,
     });
   } else {
-    // Phase 4 (14.3..18.5 s): Split into separate machine + 2.8 s closing overlay
+    // Phase 4 (14.3..18.5 s): Separate machine split + 2.8 s closing hold
     paintDangerBackdrop(ctx, frame, "200, 255, 0");
     paintDangerHeader(ctx, {
-      tag: "a separate machine",
-      tagColor: D_COLORS.lime,
-      headline: "run the same agent on a separate machine",
-      subline: "your personal files and keys are not there",
+      line1: "run the same agent",
+      line2: "on a separate machine",
       accent: D_COLORS.lime,
     });
 
     paintHudStrip(ctx, [
-      { label: "your ssd", value: "0.0 GB", color: D_COLORS.lime },
-      { label: "your files", value: "untouched", color: D_COLORS.lime },
-      { label: "your keys", value: "not there", color: D_COLORS.lime },
+      { label: "your disk", value: "60% unchanged", color: D_COLORS.lime },
+      { label: "your files and keys", value: "not there", color: D_COLORS.lime },
     ]);
 
     const sp = clamp01((frame - PHASE_SPLIT_START) / (FPS * 0.55));
-    const sepWrites = new Array<number>(40).fill(0);
-    sepWrites[0] = 2;
-    sepWrites[1] = 2;
-    sepWrites[8] = 1;
-    sepWrites[9] = 1;
+    const sepSlots = makeDisk(32);
+    sepSlots[32] = 2;
+    sepSlots[33] = 3;
+    sepSlots[34] = 4;
+    sepSlots[35] = 5;
 
     const personalUntouched: WorldVisualState = {
       photosRemaining: 18,
       docsRemaining: 18,
       buildStatus: "clean",
       buildFlash: 0,
-      ramFill: 0,
       drawerOpen: 0,
       keysRemaining: 3,
-      ssdWrites: cleanSsd,
-      ssdFlash: cleanSsd,
+      diskSlots: normalDisk,
+      diskFlash: zeroFlash,
+      diskFull: false,
       doorOpen: 0,
       networkWave: 0,
       clockText: "07:00",
@@ -530,15 +531,15 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
     const separateState: SeparateMachineState = {
       buildStatus: "failed",
       buildFlash: 0.3,
-      ramFill: 0.7,
-      ssdWrites: sepWrites,
-      ssdFlash: cleanSsd,
+      diskSlots: sepSlots,
+      diskFlash: zeroFlash,
+      diskFull: false,
       doorOpen: 0,
       networkWave: 0,
-      showSsd: true,
-      emptyZoneLabelTop: "no personal photos or docs",
+      showDisk: true,
+      emptyZoneLabelTop: "no personal files",
       emptyZoneLabelMid: "no keys here",
-      footerLine: "project disk only, nothing personal",
+      footerLine: "none lands on your disk",
       statusPill: { text: "project only", color: D_COLORS.lime },
       agent: {
         x: 0.38,
@@ -546,22 +547,21 @@ export function paintClip4Cut20(ctx: CanvasRenderingContext2D, trace: Clip4Trace
         angle: 0.7,
         walkPhase: frame * 0.25,
         visor: "amber",
-        carrying: { kind: "block", label: "build", color: D_COLORS.cyan },
+        carrying: { kind: "block", label: "copy", color: D_COLORS.amber },
       },
       bursts: [],
     };
 
     paintWorldStage(ctx, sp, personalUntouched, separateState, frame);
 
-    paintDetailCard(ctx, {
-      title: "why run coding agents on a separate machine",
-      badge: "your computer stays untouched",
-      badgeColor: D_COLORS.lime,
-      lines: [
-        { text: "disk loops and bad commands stay on the separate machine", color: D_COLORS.ink },
-        { text: "your photos, documents, and keys are not there to take", color: D_COLORS.lime },
+    paintStoryCard(
+      ctx,
+      [
+        { text: "none of it lands on your own disk", color: D_COLORS.ink },
+        { text: "personal files and keys are not there", color: D_COLORS.lime },
       ],
-    });
+      D_COLORS.lime,
+    );
   }
 
   paintClosingOverlay(ctx, frame, CLOSING_START_FRAME);

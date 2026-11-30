@@ -1,23 +1,23 @@
 import { clamp, clamp01, CR_COLORS, CR_FONT, CR_MONO, drawRoundedRect } from "../code-reels/chrome.ts";
 import { VIDEO } from "../settings.ts";
-import type { AgentPose, AgentVisorMode, FloatingBurst, WorldVisualState } from "./types.ts";
+import type { AgentPose, AgentVisorMode, BouncingDocState, DiskSlotState, FloatingBurst, WorldVisualState } from "./types.ts";
 
 export const DANGER_LAYOUT = {
   width: VIDEO.width,
   height: VIDEO.height,
   fps: VIDEO.fps,
   cx: VIDEO.width / 2,
-  headerTop: 186,
-  hudTop: 326,
-  hudHeight: 106,
-  stageLeft: 52,
-  stageRight: 1028,
-  stageTop: 452,
-  stageBottom: 1356,
-  cardLeft: 52,
-  cardTop: 1378,
-  cardWidth: 976,
-  cardHeight: 290,
+  headerTop: 178,
+  hudTop: 302,
+  hudHeight: 122,
+  stageLeft: 48,
+  stageRight: 1032,
+  stageTop: 440,
+  stageBottom: 1380,
+  cardLeft: 48,
+  cardTop: 1398,
+  cardWidth: 984,
+  cardHeight: 274,
 } as const;
 
 export const D_COLORS = {
@@ -32,7 +32,7 @@ export const D_COLORS = {
   wallStroke: "rgba(148, 163, 184, 0.28)",
   roomBg: "rgba(11, 20, 30, 0.92)",
   floorBg: "#071019",
-  separateBorder: "rgba(200, 255, 0, 0.44)",
+  separateBorder: "rgba(200, 255, 0, 0.48)",
 } as const;
 
 export interface Rect {
@@ -41,25 +41,6 @@ export interface Rect {
   readonly w: number;
   readonly h: number;
 }
-
-/** Normalized room centers inside [0..1] x [0..1] world floorplan for consistent agent routing. */
-export const WORLD_ANCHORS = {
-  photos: { x: 0.25, y: 0.17 },
-  photosEntry: { x: 0.44, y: 0.26 },
-  documents: { x: 0.75, y: 0.17 },
-  docsEntry: { x: 0.56, y: 0.26 },
-  projects: { x: 0.25, y: 0.50 },
-  projectsDoor: { x: 0.46, y: 0.50 },
-  keysDrawer: { x: 0.72, y: 0.51 },
-  keysFront: { x: 0.56, y: 0.51 },
-  ssd: { x: 0.29, y: 0.82 },
-  ssdDrop: { x: 0.43, y: 0.75 },
-  network: { x: 0.80, y: 0.84 },
-  networkFront: { x: 0.67, y: 0.82 },
-  centerHall: { x: 0.50, y: 0.50 },
-  upperHall: { x: 0.50, y: 0.33 },
-  lowerHall: { x: 0.50, y: 0.67 },
-} as const;
 
 export function easeOutCubic(v: number): number {
   const c = clamp01(v);
@@ -103,93 +84,41 @@ export function paintDangerBackdrop(ctx: CanvasRenderingContext2D, frame: number
 }
 
 export interface HeaderOptions {
-  readonly headline: string;
-  readonly subline: string;
+  /** Crisp 1- or 2-line question/headline rendered at 36..40 px (never below 32 px). */
+  readonly line1: string;
+  readonly line2?: string;
   readonly accent?: string;
-  readonly tag?: string;
-  readonly tagColor?: string;
 }
 
-/** Paint clean auto-fitting lowercase header safely below the top Oyren wordmark (y = 184..314). */
+/**
+ * Paint a bold, phone-legible top headline (y = 182..288, strictly >= 34 px).
+ * Keeps explanatory copy out of tiny sub-lines so at most two clear >= 30 px lines appear on screen.
+ */
 export function paintDangerHeader(ctx: CanvasRenderingContext2D, opts: HeaderOptions): void {
   const cx = DANGER_LAYOUT.cx;
+  const maxW = 976;
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  const hasTag = Boolean(opts.tag);
-  let headlineY = 232;
-  let subY = 290;
-
-  if (hasTag && opts.tag) {
-    const tagColor = opts.tagColor ?? D_COLORS.lime;
-    ctx.font = `700 19px ${CR_MONO}`;
-    const tw = ctx.measureText(opts.tag).width + 30;
-    drawRoundedRect(ctx, cx - tw / 2, 174, tw, 30, 15);
-    ctx.fillStyle = "rgba(12, 22, 34, 0.92)";
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = tagColor;
-    ctx.stroke();
-    ctx.fillStyle = tagColor;
-    ctx.fillText(opts.tag, cx, 189);
-    headlineY = 244;
-    subY = 302;
-  }
-
-  // Fit headline cleanly within 960 px (single line or crisp two-line break if long)
-  const maxW = 956;
-  let fontSize = 38;
-  ctx.font = `800 ${fontSize}px ${CR_FONT}`;
-  const fullW = ctx.measureText(opts.headline).width;
-
-  if (fullW <= maxW) {
-    ctx.fillStyle = D_COLORS.ink;
-    ctx.fillText(opts.headline, cx, headlineY);
-  } else {
-    // Try fitting slightly smaller first
-    fontSize = Math.max(30, Math.floor((38 * maxW) / fullW));
-    ctx.font = `800 ${fontSize}px ${CR_FONT}`;
-    if (ctx.measureText(opts.headline).width <= maxW && fontSize >= 32) {
-      ctx.fillStyle = D_COLORS.ink;
-      ctx.fillText(opts.headline, cx, headlineY);
-    } else {
-      // Split evenly into two crisp lines
-      const words = opts.headline.split(" ");
-      let bestSplit = Math.ceil(words.length / 2);
-      let bestDiff = Infinity;
-      for (let i = 1; i < words.length; i++) {
-        const l1 = words.slice(0, i).join(" ");
-        const l2 = words.slice(i).join(" ");
-        const diff = Math.abs(l1.length - l2.length);
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          bestSplit = i;
-        }
-      }
-      const line1 = words.slice(0, bestSplit).join(" ");
-      const line2 = words.slice(bestSplit).join(" ");
-      ctx.font = `800 33px ${CR_FONT}`;
-      const wMax = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width);
-      if (wMax > maxW) {
-        ctx.font = `800 ${Math.floor((33 * maxW) / wMax)}px ${CR_FONT}`;
-      }
-      ctx.fillStyle = D_COLORS.ink;
-      ctx.fillText(line1, cx, hasTag ? 228 : headlineY - 17);
-      ctx.fillStyle = opts.accent ?? D_COLORS.lime;
-      ctx.fillText(line2, cx, hasTag ? 265 : headlineY + 21);
-      subY = hasTag ? 303 : Math.max(subY, headlineY + 58);
+  const drawFitted = (text: string, y: number, color: string, baseSize: number) => {
+    let sz = baseSize;
+    ctx.font = `800 ${sz}px ${CR_FONT}`;
+    const w = ctx.measureText(text).width;
+    if (w > maxW) {
+      sz = Math.max(32, Math.floor((sz * maxW) / w));
+      ctx.font = `800 ${sz}px ${CR_FONT}`;
     }
-  }
+    ctx.fillStyle = color;
+    ctx.fillText(text, cx, y);
+  };
 
-  // Sub-line
-  ctx.font = `600 23px ${CR_FONT}`;
-  const subW = ctx.measureText(opts.subline).width;
-  if (subW > maxW) {
-    ctx.font = `600 ${Math.floor((23 * maxW) / subW)}px ${CR_FONT}`;
+  if (opts.line2) {
+    drawFitted(opts.line1, 212, D_COLORS.ink, 38);
+    drawFitted(opts.line2, 260, opts.accent ?? D_COLORS.lime, 38);
+  } else {
+    drawFitted(opts.line1, 236, D_COLORS.ink, 40);
   }
-  ctx.fillStyle = D_COLORS.muted;
-  ctx.fillText(opts.subline, cx, subY);
   ctx.restore();
 }
 
@@ -197,18 +126,20 @@ export interface HudMetric {
   readonly label: string;
   readonly value: string;
   readonly color: string;
-  /** Optional 0..1 bar rendered beneath the value. */
+  /** Optional 0..1 progress bar rendered cleanly beneath the value. */
   readonly bar01?: number;
-  readonly barTrackLabel?: string;
 }
 
-/** Paint symmetric tabular HUD tiles at y = 326..432. */
+/**
+ * Paint 2 wide, high-legibility HUD counter cards at y = 302..424.
+ * Labels are strictly >= 26 px; tabular values are 38..42 px.
+ */
 export function paintHudStrip(ctx: CanvasRenderingContext2D, metrics: readonly HudMetric[]): void {
   const left = DANGER_LAYOUT.stageLeft;
   const totalW = DANGER_LAYOUT.stageRight - DANGER_LAYOUT.stageLeft;
   const top = DANGER_LAYOUT.hudTop;
   const h = DANGER_LAYOUT.hudHeight;
-  const gap = 16;
+  const gap = 18;
   const n = metrics.length;
   const cardW = (totalW - gap * (n - 1)) / n;
 
@@ -216,40 +147,44 @@ export function paintHudStrip(ctx: CanvasRenderingContext2D, metrics: readonly H
   for (let i = 0; i < n; i++) {
     const m = metrics[i];
     const x = left + i * (cardW + gap);
-    drawRoundedRect(ctx, x, top, cardW, h, 18);
-    ctx.fillStyle = "rgba(8, 15, 24, 0.92)";
+    drawRoundedRect(ctx, x, top, cardW, h, 20);
+    ctx.fillStyle = "rgba(8, 15, 24, 0.94)";
     ctx.fill();
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = "rgba(158, 178, 196, 0.22)";
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(158, 178, 196, 0.25)";
     ctx.stroke();
 
+    // Counter label strictly >= 26 px
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.font = `600 18px ${CR_FONT}`;
+    const labelSize = 26;
+    ctx.font = `700 ${labelSize}px ${CR_FONT}`;
     ctx.fillStyle = D_COLORS.muted;
-    ctx.fillText(m.label, x + 20, top + 25);
+    ctx.fillText(m.label, x + 24, top + 30);
 
+    // Big tabular value (38..42 px)
     const hasBar = m.bar01 !== undefined;
-    ctx.font = `800 ${hasBar ? 30 : 34}px ${CR_MONO}`;
-    const valW = ctx.measureText(m.value).width;
-    const availW = cardW - 40;
-    if (valW > availW) {
-      ctx.font = `800 ${Math.floor(((hasBar ? 30 : 34) * availW) / valW)}px ${CR_MONO}`;
+    const valSize = hasBar ? 38 : 42;
+    ctx.font = `800 ${valSize}px ${CR_MONO}`;
+    const availW = cardW - 48;
+    const vw = ctx.measureText(m.value).width;
+    if (vw > availW) {
+      ctx.font = `800 ${Math.max(30, Math.floor((valSize * availW) / vw))}px ${CR_MONO}`;
     }
     ctx.fillStyle = m.color;
-    ctx.fillText(m.value, x + 20, top + (hasBar ? 58 : 68));
+    ctx.fillText(m.value, x + 24, top + (hasBar ? 72 : 82));
 
     if (hasBar && m.bar01 !== undefined) {
-      const bx = x + 20;
-      const by = top + 82;
-      const bw = cardW - 40;
-      const bh = 11;
-      drawRoundedRect(ctx, bx, by, bw, bh, 5.5);
-      ctx.fillStyle = "rgba(148, 163, 184, 0.18)";
+      const bx = x + 24;
+      const by = top + 98;
+      const bw = cardW - 48;
+      const bh = 12;
+      drawRoundedRect(ctx, bx, by, bw, bh, 6);
+      ctx.fillStyle = "rgba(148, 163, 184, 0.20)";
       ctx.fill();
-      const fillW = Math.max(bw * clamp01(m.bar01), m.bar01 > 0 ? 8 : 0);
+      const fillW = Math.max(bw * clamp01(m.bar01), m.bar01 > 0 ? 10 : 0);
       if (fillW > 0) {
-        drawRoundedRect(ctx, bx, by, fillW, bh, 5.5);
+        drawRoundedRect(ctx, bx, by, fillW, bh, 6);
         ctx.fillStyle = m.color;
         ctx.fill();
       }
@@ -273,7 +208,7 @@ function visorHex(mode: AgentVisorMode): string {
   }
 }
 
-/** Paint a room box with crisp architectural border and lowercase top-left room label. */
+/** Paint a room box with crisp architectural border and readable lowercase top-left room label. */
 function paintRoomFrame(
   ctx: CanvasRenderingContext2D,
   r: Rect,
@@ -286,17 +221,19 @@ function paintRoomFrame(
   drawRoundedRect(ctx, r.x, r.y, r.w, r.h, compact ? 12 : 16);
   ctx.fillStyle = dashed ? "rgba(8, 14, 21, 0.55)" : D_COLORS.roomBg;
   ctx.fill();
-  ctx.lineWidth = compact ? 1.5 : 2;
+  ctx.lineWidth = compact ? 1.8 : 2.2;
   ctx.strokeStyle = accent;
   if (dashed) ctx.setLineDash([7, 6]);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  ctx.font = `700 ${compact ? 14 : 18}px ${CR_FONT}`;
-  ctx.fillStyle = accent;
-  ctx.fillText(label, r.x + (compact ? 10 : 14), r.y + (compact ? 8 : 11));
+  if (label) {
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.font = `700 ${compact ? 19 : 24}px ${CR_FONT}`;
+    ctx.fillStyle = accent;
+    ctx.fillText(label, r.x + (compact ? 10 : 16), r.y + (compact ? 8 : 10));
+  }
   ctx.restore();
 }
 
@@ -307,13 +244,13 @@ function paintPhotosRoom(ctx: CanvasRenderingContext2D, r: Rect, remaining: numb
     ctx,
     r,
     "photos",
-    empty ? "rgba(148, 163, 184, 0.32)" : "rgba(251, 146, 60, 0.72)",
+    empty ? "rgba(148, 163, 184, 0.36)" : "rgba(251, 146, 60, 0.80)",
     compact,
   );
   const cols = 6;
   const rows = 3;
   const padX = compact ? 10 : 16;
-  const padTop = compact ? 30 : 40;
+  const padTop = compact ? 34 : 44;
   const padBot = compact ? 10 : 14;
   const gap = compact ? 5 : 9;
   const tileW = (r.w - padX * 2 - gap * (cols - 1)) / cols;
@@ -333,27 +270,24 @@ function paintPhotosRoom(ctx: CanvasRenderingContext2D, r: Rect, remaining: numb
       ctx.fillStyle = "rgba(148, 163, 184, 0.05)";
       ctx.fill();
       ctx.lineWidth = 1;
-      ctx.strokeStyle = "rgba(251, 113, 133, 0.22)";
+      ctx.strokeStyle = "rgba(251, 113, 133, 0.24)";
       ctx.stroke();
       continue;
     }
 
-    ctx.fillStyle = "rgba(241, 245, 249, 0.90)";
+    ctx.fillStyle = "rgba(241, 245, 249, 0.92)";
     ctx.fill();
-    // Photo sky + tiny mountain silhouette
     const inset = compact ? 2 : 3;
     const iw = Math.max(4, tileW - inset * 2);
     const ih = Math.max(4, tileH - inset * 2 - (compact ? 2 : 4));
     ctx.fillStyle = palette[i % palette.length];
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = 0.88;
     ctx.fillRect(tx + inset, ty + inset, iw, ih);
     ctx.globalAlpha = 1;
-    // Tiny sun dot
     ctx.beginPath();
     ctx.arc(tx + inset + iw * 0.72, ty + inset + ih * 0.3, Math.max(1.5, iw * 0.11), 0, Math.PI * 2);
     ctx.fillStyle = "#fef08a";
     ctx.fill();
-    // Mountain ridge
     ctx.beginPath();
     ctx.moveTo(tx + inset, ty + inset + ih);
     ctx.lineTo(tx + inset + iw * 0.42, ty + inset + ih * 0.42);
@@ -372,13 +306,13 @@ function paintDocumentsRoom(ctx: CanvasRenderingContext2D, r: Rect, remaining: n
     ctx,
     r,
     "documents",
-    empty ? "rgba(148, 163, 184, 0.32)" : "rgba(56, 189, 248, 0.72)",
+    empty ? "rgba(148, 163, 184, 0.36)" : "rgba(56, 189, 248, 0.80)",
     compact,
   );
   const cols = 6;
   const rows = 3;
   const padX = compact ? 10 : 16;
-  const padTop = compact ? 30 : 40;
+  const padTop = compact ? 34 : 44;
   const padBot = compact ? 10 : 14;
   const gap = compact ? 5 : 9;
   const tileW = (r.w - padX * 2 - gap * (cols - 1)) / cols;
@@ -397,14 +331,13 @@ function paintDocumentsRoom(ctx: CanvasRenderingContext2D, r: Rect, remaining: n
       ctx.fillStyle = "rgba(148, 163, 184, 0.05)";
       ctx.fill();
       ctx.lineWidth = 1;
-      ctx.strokeStyle = "rgba(251, 113, 133, 0.22)";
+      ctx.strokeStyle = "rgba(251, 113, 133, 0.24)";
       ctx.stroke();
       continue;
     }
 
-    ctx.fillStyle = "rgba(224, 242, 254, 0.90)";
+    ctx.fillStyle = "rgba(224, 242, 254, 0.92)";
     ctx.fill();
-    // Folded corner tint
     const fold = Math.max(4, tileW * 0.24);
     ctx.fillStyle = "#38bdf8";
     ctx.beginPath();
@@ -413,7 +346,6 @@ function paintDocumentsRoom(ctx: CanvasRenderingContext2D, r: Rect, remaining: n
     ctx.lineTo(tx + tileW - fold, ty + fold);
     ctx.closePath();
     ctx.fill();
-    // 3 crisp text lines
     ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
     for (let ln = 0; ln < 3; ln++) {
       const ly = ty + tileH * (0.36 + ln * 0.2);
@@ -424,90 +356,71 @@ function paintDocumentsRoom(ctx: CanvasRenderingContext2D, r: Rect, remaining: n
   ctx.restore();
 }
 
-/** Paint the `projects` coding desk, build terminal, and optional RAM pressure meter. */
+/** Paint the `projects` coding desk and crisp header status pill. */
 function paintProjectsRoom(
   ctx: CanvasRenderingContext2D,
   r: Rect,
   status: WorldVisualState["buildStatus"],
   buildFlash: number,
-  ramFill: number,
   compact: boolean,
 ): void {
-  const borderCol =
-    status === "failed"
-      ? `rgba(251, 113, 133, ${(0.62 + 0.38 * buildFlash).toFixed(2)})`
-      : "rgba(52, 211, 153, 0.68)";
+  const isError = status === "failed" || status === "nospace";
+  const borderCol = isError
+    ? `rgba(251, 113, 133, ${(0.68 + 0.32 * buildFlash).toFixed(2)})`
+    : "rgba(52, 211, 153, 0.74)";
   paintRoomFrame(ctx, r, "projects", borderCol, compact);
 
   ctx.save();
   const deskX = r.x + (compact ? 12 : 18);
-  const deskY = r.y + (compact ? 34 : 44);
+  const deskY = r.y + (compact ? 38 : 48);
   const deskW = r.w - (compact ? 24 : 36);
-  const deskH = r.h - (compact ? 46 : 60);
+  const deskH = r.h - (compact ? 50 : 64);
 
-  // Code monitor panel
-  const monH = ramFill > 0.001 ? deskH * 0.66 : deskH * 0.86;
-  drawRoundedRect(ctx, deskX, deskY, deskW, monH, compact ? 8 : 12);
+  drawRoundedRect(ctx, deskX, deskY, deskW, deskH, compact ? 8 : 12);
   ctx.fillStyle = "rgba(5, 11, 18, 0.95)";
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = status === "failed" ? D_COLORS.coral : "rgba(52, 211, 153, 0.42)";
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = isError ? D_COLORS.coral : "rgba(52, 211, 153, 0.45)";
   ctx.stroke();
 
-  // Miniature syntax lines inside the monitor
   const lineCols = [D_COLORS.cyan, D_COLORS.lime, D_COLORS.violet, D_COLORS.muted];
-  const lineLens = [0.68, 0.52, 0.78, 0.44];
-  const barH = compact ? 5 : 7;
+  const lineLens = [0.68, 0.52, 0.78, 0.46];
+  const barH = compact ? 6 : 9;
   for (let i = 0; i < 4; i++) {
-    const ly = deskY + (compact ? 12 : 18) + i * (compact ? 12 : 17);
-    if (ly + barH > deskY + monH - 10) break;
-    ctx.fillStyle = status === "failed" && i === 3 ? D_COLORS.coral : lineCols[i];
-    ctx.globalAlpha = status === "failed" && i === 3 ? 0.95 : 0.68;
-    drawRoundedRect(ctx, deskX + (compact ? 10 : 16), ly, (deskW - (compact ? 28 : 44)) * lineLens[i], barH, 3);
+    const ly = deskY + (compact ? 14 : 22) + i * (compact ? 15 : 22);
+    if (ly + barH > deskY + deskH - 12) break;
+    ctx.fillStyle = isError && i === 3 ? D_COLORS.coral : lineCols[i];
+    ctx.globalAlpha = isError && i === 3 ? 0.96 : 0.72;
+    drawRoundedRect(ctx, deskX + (compact ? 10 : 18), ly, (deskW - (compact ? 26 : 44)) * lineLens[i], barH, 4);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
 
-  // Build badge aligned cleanly in the top-right of the projects room header (never covered by agent!)
+  // Status badge aligned cleanly in top-right of room header
   const badgeText =
-    status === "failed" ? "build fail" : status === "running" ? "building" : status === "clean" ? "project" : "ready";
-  const badgeCol = status === "failed" ? D_COLORS.coral : status === "running" ? D_COLORS.amber : D_COLORS.emerald;
-  ctx.font = `700 ${compact ? 11 : 15}px ${CR_MONO}`;
-  const bw = ctx.measureText(badgeText).width + (compact ? 14 : 20);
-  const bh = compact ? 18 : 24;
-  const bx = r.x + r.w - bw - (compact ? 10 : 14);
+    status === "nospace"
+      ? "no space"
+      : status === "failed"
+        ? "build fail"
+        : status === "running"
+          ? "building"
+          : "ready";
+  const badgeCol = isError ? D_COLORS.coral : status === "running" ? D_COLORS.amber : D_COLORS.emerald;
+  ctx.font = `700 ${compact ? 14 : 18}px ${CR_MONO}`;
+  const bw = ctx.measureText(badgeText).width + (compact ? 14 : 22);
+  const bh = compact ? 22 : 28;
+  const bx = r.x + r.w - bw - (compact ? 8 : 14);
   const by = r.y + (compact ? 7 : 9);
   drawRoundedRect(ctx, bx, by, bw, bh, bh / 2);
-  ctx.fillStyle = status === "failed" ? "rgba(251, 113, 133, 0.22)" : "rgba(52, 211, 153, 0.16)";
+  ctx.fillStyle = isError ? "rgba(251, 113, 133, 0.24)" : "rgba(52, 211, 153, 0.16)";
   ctx.fill();
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 1.4;
   ctx.strokeStyle = badgeCol;
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = badgeCol;
   ctx.fillText(badgeText, bx + bw / 2, by + bh / 2);
-
-  // Optional RAM pressure bar beneath monitor
-  if (ramFill > 0.001) {
-    const ry = deskY + monH + (compact ? 10 : 14);
-    const rh = compact ? 12 : 16;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.font = `700 ${compact ? 11 : 14}px ${CR_MONO}`;
-    const ramHot = ramFill >= 0.95;
-    ctx.fillStyle = ramHot ? D_COLORS.amber : D_COLORS.muted;
-    const lbl = ramHot ? "ram full: swap" : "ram";
-    ctx.fillText(lbl, deskX, ry + rh / 2);
-    const barX = deskX + (compact ? 110 : 146);
-    const barW = Math.max(26, deskW - (barX - deskX));
-    drawRoundedRect(ctx, barX, ry + 2, barW, rh - 4, 5);
-    ctx.fillStyle = "rgba(148, 163, 184, 0.18)";
-    ctx.fill();
-    drawRoundedRect(ctx, barX, ry + 2, Math.max(6, barW * clamp01(ramFill)), rh - 4, 5);
-    ctx.fillStyle = ramHot ? D_COLORS.amber : D_COLORS.cyan;
-    ctx.fill();
-  }
   ctx.restore();
 }
 
@@ -517,18 +430,16 @@ export function paintKeyGlyph(ctx: CanvasRenderingContext2D, cx: number, cy: num
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
   if (glow > 0.01) {
-    ctx.shadowColor = "rgba(250, 204, 21, 0.72)";
+    ctx.shadowColor = "rgba(250, 204, 21, 0.75)";
     ctx.shadowBlur = 12 * glow;
   }
   ctx.strokeStyle = D_COLORS.gold;
   ctx.fillStyle = D_COLORS.gold;
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 3.4;
   ctx.lineCap = "round";
-  // Bow (ring)
   ctx.beginPath();
   ctx.arc(-8, 0, 6.5, 0, Math.PI * 2);
   ctx.stroke();
-  // Shaft + teeth
   ctx.beginPath();
   ctx.moveTo(-1.5, 0);
   ctx.lineTo(13, 0);
@@ -548,16 +459,15 @@ function paintKeysDrawerRoom(
   keysRemaining: number,
   compact: boolean,
 ): void {
-  const accent = keysRemaining === 0 ? "rgba(251, 113, 133, 0.58)" : "rgba(250, 204, 21, 0.74)";
-  paintRoomFrame(ctx, r, compact ? "keys, passwords" : "keys and passwords", accent, compact);
+  const accent = keysRemaining === 0 ? "rgba(251, 113, 133, 0.65)" : "rgba(250, 204, 21, 0.80)";
+  paintRoomFrame(ctx, r, compact ? "keys" : "keys and passwords", accent, compact);
 
   ctx.save();
   const cabX = r.x + (compact ? 14 : 22);
-  const cabY = r.y + (compact ? 34 : 46);
+  const cabY = r.y + (compact ? 38 : 48);
   const cabW = r.w - (compact ? 28 : 44);
-  const cabH = r.h - (compact ? 50 : 66);
+  const cabH = r.h - (compact ? 52 : 68);
 
-  // Outer locked cabinet housing
   drawRoundedRect(ctx, cabX, cabY, cabW, cabH, compact ? 9 : 12);
   ctx.fillStyle = "rgba(23, 21, 14, 0.92)";
   ctx.fill();
@@ -565,14 +475,12 @@ function paintKeysDrawerRoom(
   ctx.strokeStyle = "rgba(250, 204, 21, 0.35)";
   ctx.stroke();
 
-  // Sliding drawer tray extending leftward toward the corridor when opened
   const slidePx = clamp01(drawerOpen) * (compact ? 20 : 34);
   const dx = cabX + 8 - slidePx;
   const dy = cabY + 10;
   const dw = cabW - 16;
   const dh = cabH - 20;
 
-  // Metal rails visible when pulled out
   if (slidePx > 1) {
     ctx.fillStyle = "rgba(148, 163, 184, 0.55)";
     ctx.fillRect(dx + dw - 4, dy + 6, slidePx + 6, 3);
@@ -583,100 +491,105 @@ function paintKeysDrawerRoom(
   ctx.fillStyle = drawerOpen > 0.15 ? "rgba(42, 33, 14, 0.96)" : "rgba(30, 27, 19, 0.95)";
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = drawerOpen > 0.15 ? D_COLORS.gold : "rgba(250, 204, 21, 0.42)";
+  ctx.strokeStyle = drawerOpen > 0.15 ? D_COLORS.gold : "rgba(250, 204, 21, 0.45)";
   ctx.stroke();
 
-  // Drawer handle on left edge
   const handleH = dh * 0.42;
   drawRoundedRect(ctx, dx - (compact ? 5 : 7), dy + (dh - handleH) / 2, compact ? 5 : 7, handleH, 3);
   ctx.fillStyle = D_COLORS.gold;
   ctx.fill();
 
-  // 3 visible key slots inside drawer
   for (let k = 0; k < 3; k++) {
     const kx = dx + dw * (0.24 + k * 0.26);
     const ky = dy + dh * 0.5;
     if (k < keysRemaining) {
-      paintKeyGlyph(ctx, kx, ky, compact ? 0.85 : 1.25, drawerOpen > 0.1 ? 0.9 : 0.4);
+      paintKeyGlyph(ctx, kx, ky, compact ? 0.9 : 1.3, drawerOpen > 0.1 ? 0.9 : 0.45);
     } else {
       ctx.beginPath();
       ctx.arc(kx, ky, compact ? 5 : 7, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(251, 113, 133, 0.35)";
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(251, 113, 133, 0.38)";
+      ctx.lineWidth = 1.6;
       ctx.stroke();
     }
   }
   ctx.restore();
 }
 
-/** Paint the 8x5 (40-cell) SSD NAND grid where each cell visibly darkens with rewrites. */
-function paintSsdRoom(
+const SLOT_FILLS: Readonly<Record<DiskSlotState, { readonly fill: string; readonly stroke: string }>> = {
+  0: { fill: "rgba(15, 25, 36, 0.55)", stroke: "rgba(148, 163, 184, 0.22)" }, // free space
+  1: { fill: "#284b6b", stroke: "rgba(125, 211, 252, 0.35)" }, // existing user files
+  2: { fill: "#0ea5e9", stroke: "#7dd3fc" }, // build output
+  3: { fill: "#8b5cf6", stroke: "#c4b5fd" }, // logs
+  4: { fill: "#10b981", stroke: "#6ee7b7" }, // cache
+  5: { fill: "#f59e0b", stroke: "#fde68a" }, // another working copy
+};
+
+/**
+ * Paint the 8x5 (40-block) disk storage bay showing free vs occupied space (NO wear % or darkening wear!).
+ * Starts partially filled with calm blue existing data; agent fills remaining free slots until `disk full`.
+ */
+function paintDiskRoom(
   ctx: CanvasRenderingContext2D,
   r: Rect,
-  ssdWrites: readonly number[],
-  ssdFlash: readonly number[],
+  diskSlots: readonly DiskSlotState[],
+  diskFlash: readonly number[],
+  diskFull: boolean,
   compact: boolean,
-  label = "ssd",
+  label = "disk",
 ): void {
-  let maxW = 0;
-  for (let i = 0; i < ssdWrites.length; i++) {
-    if (ssdWrites[i] > maxW) maxW = ssdWrites[i];
-  }
-  const accent = maxW > 0 ? "rgba(251, 191, 36, 0.78)" : "rgba(148, 163, 184, 0.48)";
+  const accent = diskFull ? D_COLORS.coral : "rgba(148, 163, 184, 0.62)";
   paintRoomFrame(ctx, r, label, accent, compact);
+
+  ctx.save();
+  // Crisp `disk full` pill in top-right header when 100% full
+  if (diskFull) {
+    const tag = "disk full";
+    ctx.font = `800 ${compact ? 14 : 19}px ${CR_MONO}`;
+    const bw = ctx.measureText(tag).width + (compact ? 14 : 22);
+    const bh = compact ? 22 : 28;
+    const bx = r.x + r.w - bw - (compact ? 8 : 14);
+    const by = r.y + (compact ? 7 : 9);
+    drawRoundedRect(ctx, bx, by, bw, bh, bh / 2);
+    ctx.fillStyle = "rgba(251, 113, 133, 0.26)";
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = D_COLORS.coral;
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = D_COLORS.coral;
+    ctx.fillText(tag, bx + bw / 2, by + bh / 2);
+  }
 
   const cols = 8;
   const rows = 5;
   const padX = compact ? 10 : 16;
-  const padTop = compact ? 28 : 38;
+  const padTop = compact ? 34 : 44;
   const padBot = compact ? 10 : 14;
   const gap = compact ? 4 : 6;
   const cellW = (r.w - padX * 2 - gap * (cols - 1)) / cols;
   const cellH = (r.h - padTop - padBot - gap * (rows - 1)) / rows;
 
-  ctx.save();
   for (let i = 0; i < cols * rows; i++) {
     const col = i % cols;
     const row = Math.floor(i / cols);
     const cx = r.x + padX + col * (cellW + gap);
     const cy = r.y + padTop + row * (cellH + gap);
-    const writes = ssdWrites[i] ?? 0;
-    const flash = clamp01(ssdFlash[i] ?? 0);
+    const state = diskSlots[i] ?? 0;
+    const flash = clamp01(diskFlash[i] ?? 0);
+    const style = SLOT_FILLS[state];
 
-    // Unwritten cell = clean cool slate; rewritten cells visibly darken toward warm amber-charcoal
-    let fill = "#1c3245";
-    let stroke = "rgba(148, 163, 184, 0.25)";
-    if (writes === 1) {
-      fill = "#59411b";
-      stroke = "rgba(251, 191, 36, 0.55)";
-    } else if (writes === 2) {
-      fill = "#492c13";
-      stroke = "rgba(251, 146, 60, 0.65)";
-    } else if (writes >= 3) {
-      fill = "#33170c";
-      stroke = "rgba(251, 113, 133, 0.75)";
-    }
-
-    drawRoundedRect(ctx, cx, cy, cellW, cellH, compact ? 3 : 4);
-    ctx.fillStyle = fill;
+    drawRoundedRect(ctx, cx, cy, cellW, cellH, compact ? 3 : 5);
+    ctx.fillStyle = style.fill;
     ctx.fill();
-    ctx.lineWidth = flash > 0.1 ? 2 : 1;
-    ctx.strokeStyle = flash > 0.1 ? "#fef08a" : stroke;
+    ctx.lineWidth = flash > 0.1 ? 2.2 : 1.1;
+    ctx.strokeStyle = flash > 0.1 ? "#ffffff" : diskFull && state >= 2 ? "rgba(251, 113, 133, 0.72)" : style.stroke;
     ctx.stroke();
 
     if (flash > 0.02) {
-      drawRoundedRect(ctx, cx, cy, cellW, cellH, compact ? 3 : 4);
-      ctx.fillStyle = `rgba(254, 240, 138, ${(flash * 0.72).toFixed(3)})`;
+      drawRoundedRect(ctx, cx, cy, cellW, cellH, compact ? 3 : 5);
+      ctx.fillStyle = `rgba(255, 255, 255, ${(flash * 0.58).toFixed(3)})`;
       ctx.fill();
-    }
-
-    // Tiny rewrite count on heavily rewritten cells (non-compact view)
-    if (!compact && writes >= 2) {
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = `700 12px ${CR_MONO}`;
-      ctx.fillStyle = writes >= 3 ? "#fda4af" : "#fcd34d";
-      ctx.fillText(`${writes}x`, cx + cellW / 2, cy + cellH / 2);
     }
   }
   ctx.restore();
@@ -695,7 +608,7 @@ function paintNetworkRoom(
     ctx,
     r,
     "network",
-    active ? "rgba(251, 113, 133, 0.85)" : "rgba(56, 189, 248, 0.55)",
+    active ? "rgba(251, 113, 133, 0.88)" : "rgba(56, 189, 248, 0.62)",
     compact,
   );
 
@@ -705,18 +618,15 @@ function paintNetworkRoom(
   const doorLen = r.h * 0.46;
   const openAngle = clamp01(doorOpen) * (Math.PI * 0.42);
 
-  // Wall jamb markers
   ctx.fillStyle = active ? D_COLORS.coral : D_COLORS.cyan;
   ctx.fillRect(doorBaseX - 3, doorTopY - 8, 6, 8);
   ctx.fillRect(doorBaseX - 3, doorTopY + doorLen, 6, 8);
 
-  // Threshold glow when open
   if (doorOpen > 0.05) {
-    ctx.fillStyle = `rgba(251, 113, 133, ${(0.22 * doorOpen).toFixed(3)})`;
+    ctx.fillStyle = `rgba(251, 113, 133, ${(0.24 * doorOpen).toFixed(3)})`;
     ctx.fillRect(doorBaseX - 18, doorTopY, 24, doorLen);
   }
 
-  // Hinged swinging door leaf
   ctx.save();
   ctx.translate(doorBaseX, doorTopY);
   ctx.rotate(-openAngle);
@@ -725,82 +635,113 @@ function paintNetworkRoom(
   ctx.fill();
   ctx.restore();
 
-  // Outbound signal chevrons / arcs when sending
   const midY = doorTopY + doorLen * 0.5;
   const iconX = r.x + r.w * 0.42;
-  ctx.strokeStyle = active ? "rgba(251, 113, 133, 0.72)" : "rgba(56, 189, 248, 0.36)";
-  ctx.lineWidth = compact ? 1.8 : 2.5;
+  ctx.strokeStyle = active ? "rgba(251, 113, 133, 0.78)" : "rgba(56, 189, 248, 0.40)";
+  ctx.lineWidth = compact ? 2 : 2.8;
   for (let arc = 0; arc < 3; arc++) {
     const rad = (compact ? 10 : 15) + arc * (compact ? 8 : 12) + wave * (compact ? 8 : 14);
-    ctx.globalAlpha = active ? clamp01(0.95 - arc * 0.24) : 0.4;
+    ctx.globalAlpha = active ? clamp01(0.95 - arc * 0.24) : 0.45;
     ctx.beginPath();
     ctx.arc(iconX, midY, rad, -0.58, 0.58);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
-
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.font = `600 ${compact ? 12 : 15}px ${CR_MONO}`;
-  ctx.fillStyle = active ? D_COLORS.coral : D_COLORS.muted;
-  ctx.fillText(active ? "outbound" : "door", r.x + (compact ? 10 : 16), r.y + r.h - (compact ? 14 : 18));
   ctx.restore();
 }
 
-/** Paint the cozy bedside nook: closed laptop + sleeping person + optional night clock. */
+/** Paint a visible document trying to save and bouncing off a full disk wall (`save failed`). */
+function paintBouncingDoc(ctx: CanvasRenderingContext2D, floor: Rect, doc: BouncingDocState, compact: boolean): void {
+  const bx = floor.x + doc.x * floor.w;
+  const by = floor.y + doc.y * floor.h;
+  const w = compact ? 26 : 42;
+  const h = compact ? 34 : 52;
+
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.shadowColor = doc.rejected ? "rgba(251, 113, 133, 0.85)" : "rgba(56, 189, 248, 0.8)";
+  ctx.shadowBlur = 16;
+  drawRoundedRect(ctx, -w / 2, -h / 2, w, h, 6);
+  ctx.fillStyle = doc.rejected ? "#ffe4e6" : "#e0f2fe";
+  ctx.fill();
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = doc.rejected ? D_COLORS.coral : D_COLORS.cyan;
+  ctx.stroke();
+
+  // Crisp page lines
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = doc.rejected ? D_COLORS.coral : "#0284c7";
+  for (let ln = 0; ln < 3; ln++) {
+    ctx.fillRect(-w * 0.32, -h * 0.2 + ln * (h * 0.2), w * (ln === 2 ? 0.42 : 0.64), 3);
+  }
+
+  if (doc.label) {
+    ctx.font = `800 ${compact ? 15 : 22}px ${CR_MONO}`;
+    const lw = ctx.measureText(doc.label).width + 20;
+    const lh = compact ? 24 : 32;
+    drawRoundedRect(ctx, -lw / 2, -h / 2 - lh - 8, lw, lh, lh / 2);
+    ctx.fillStyle = "rgba(8, 14, 22, 0.96)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = doc.rejected ? D_COLORS.coral : D_COLORS.cyan;
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = doc.rejected ? D_COLORS.coral : D_COLORS.cyan;
+    ctx.fillText(doc.label, 0, -h / 2 - lh / 2 - 8);
+  }
+  ctx.restore();
+}
+
+/** Paint the bedside nook: sleeping person + closed laptop (with stuttering crawl spinner when disk is full). */
 function paintSleepingPersonNook(
   ctx: CanvasRenderingContext2D,
   r: Rect,
   frame: number,
   compact: boolean,
   clockText?: string,
+  laptopCrawl = 0,
 ): void {
   ctx.save();
   drawRoundedRect(ctx, r.x, r.y, r.w, r.h, compact ? 12 : 16);
   ctx.fillStyle = "rgba(10, 18, 28, 0.94)";
   ctx.fill();
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.24)";
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = laptopCrawl > 0.05 ? "rgba(251, 191, 36, 0.65)" : "rgba(148, 163, 184, 0.26)";
   ctx.stroke();
 
   const cy = r.y + r.h * 0.52;
   const breath = Math.sin(frame * 0.055);
 
-  // Sleeping person on pillow (left-center of nook)
-  const px = r.x + (compact ? 58 : 118);
-  // Pillow
-  drawRoundedRect(ctx, px - (compact ? 30 : 42), cy - (compact ? 22 : 28), compact ? 60 : 84, compact ? 44 : 56, 12);
+  const px = r.x + (compact ? 56 : 112);
+  drawRoundedRect(ctx, px - (compact ? 28 : 42), cy - (compact ? 22 : 28), compact ? 56 : 84, compact ? 44 : 56, 12);
   ctx.fillStyle = "rgba(148, 163, 184, 0.16)";
   ctx.fill();
   ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
   ctx.lineWidth = 1.2;
   ctx.stroke();
 
-  // Blanket torso gently breathing
   const bodyScale = 1 + 0.035 * breath;
   ctx.save();
-  ctx.translate(px + (compact ? 26 : 44), cy + 2);
+  ctx.translate(px + (compact ? 24 : 44), cy + 2);
   ctx.scale(bodyScale, 1 + 0.025 * breath);
-  drawRoundedRect(ctx, compact ? -8 : -10, compact ? -17 : -22, compact ? 52 : 76, compact ? 34 : 44, 15);
+  drawRoundedRect(ctx, compact ? -8 : -10, compact ? -17 : -22, compact ? 48 : 76, compact ? 34 : 44, 15);
   ctx.fillStyle = "#1e3a5f";
   ctx.fill();
-  ctx.strokeStyle = "rgba(125, 211, 252, 0.32)";
+  ctx.strokeStyle = "rgba(125, 211, 252, 0.34)";
   ctx.lineWidth = 1.4;
   ctx.stroke();
   ctx.restore();
 
-  // Head + closed peaceful eyes
   const headR = compact ? 14 : 18;
   ctx.beginPath();
   ctx.arc(px, cy, headR, 0, Math.PI * 2);
   ctx.fillStyle = "#e2c4a8";
   ctx.fill();
-  // Hair cap
   ctx.beginPath();
   ctx.arc(px - 2, cy - 2, headR, Math.PI * 0.72, Math.PI * 1.92);
   ctx.fillStyle = "#1e293b";
   ctx.fill();
-  // Closed eyes
   ctx.strokeStyle = "#334155";
   ctx.lineWidth = 1.8;
   ctx.beginPath();
@@ -810,55 +751,82 @@ function paintSleepingPersonNook(
   ctx.arc(px + 4, cy + 5, 3.2, 0.15 * Math.PI, 0.85 * Math.PI);
   ctx.stroke();
 
-  // Soft rising sleep "z" glyphs
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (let zi = 0; zi < 2; zi++) {
-    const phase = ((frame * 0.012 + zi * 0.5) % 1);
+    const phase = (frame * 0.012 + zi * 0.5) % 1;
     const zx = px + (compact ? 12 : 18) + phase * (compact ? 14 : 24);
     const zy = cy - (compact ? 16 : 20) - phase * (compact ? 14 : 22);
-    ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.72;
-    ctx.font = `700 ${compact ? 12 : 15}px ${CR_FONT}`;
+    ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.75;
+    ctx.font = `700 ${compact ? 13 : 16}px ${CR_FONT}`;
     ctx.fillStyle = D_COLORS.cyan;
     ctx.fillText("z", zx, zy);
   }
   ctx.globalAlpha = 1;
 
-  // Closed laptop beside the sleeping person
-  const lx = r.x + r.w * (compact ? 0.58 : 0.48);
-  const lw = compact ? 74 : 112;
-  const lh = compact ? 42 : 54;
+  // Closed laptop beside sleeping person
+  const lx = r.x + r.w * (compact ? 0.52 : 0.44);
+  const lw = compact ? 70 : 114;
+  const lh = compact ? 42 : 58;
   drawRoundedRect(ctx, lx, cy - lh / 2, lw, lh, 8);
   ctx.fillStyle = "#162332";
   ctx.fill();
-  ctx.lineWidth = 1.8;
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = laptopCrawl > 0.05 ? D_COLORS.amber : "rgba(148, 163, 184, 0.48)";
   ctx.stroke();
-  // Closed lid seam + slow-breathing amber sleep LED
-  ctx.fillStyle = "rgba(148, 163, 184, 0.25)";
+  ctx.fillStyle = "rgba(148, 163, 184, 0.26)";
   ctx.fillRect(lx + 10, cy + lh / 2 - 7, lw - 20, 2);
-  const ledAlpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(frame * 0.07));
-  ctx.beginPath();
-  ctx.arc(lx + lw - 12, cy + lh / 2 - 6, 3.2, 0, Math.PI * 2);
-  ctx.fillStyle = `rgba(251, 191, 36, ${ledAlpha.toFixed(2)})`;
-  ctx.fill();
 
-  // Bedside label + optional night clock
+  if (laptopCrawl > 0.05) {
+    // Visible stuttering wait-spinner illustrating laptop crawling on a full disk
+    const scx = lx + lw / 2;
+    const scy = cy - 2;
+    const sr = compact ? 11 : 15;
+    const steppedAngle = Math.floor(frame / 14) * 0.78; // jerky slow crawl!
+    ctx.beginPath();
+    ctx.arc(scx, scy, sr, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.25)";
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(scx, scy, sr, steppedAngle, steppedAngle + Math.PI * 0.85);
+    ctx.strokeStyle = D_COLORS.amber;
+    ctx.lineWidth = 3.8;
+    ctx.stroke();
+  } else {
+    const ledAlpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(frame * 0.07));
+    ctx.beginPath();
+    ctx.arc(lx + lw - 12, cy + lh / 2 - 6, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(251, 191, 36, ${ledAlpha.toFixed(2)})`;
+    ctx.fill();
+  }
+
   const textX = r.x + r.w - (compact ? 14 : 24);
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  ctx.font = `600 ${compact ? 13 : 18}px ${CR_FONT}`;
-  ctx.fillStyle = D_COLORS.muted;
-  ctx.fillText(compact ? "asleep" : "person asleep, laptop closed", textX, cy - (clockText ? 11 : 0));
-  if (clockText) {
-    ctx.font = `700 ${compact ? 14 : 19}px ${CR_MONO}`;
+  if (laptopCrawl > 0.05 && !compact) {
+    ctx.font = `800 24px ${CR_FONT}`;
     ctx.fillStyle = D_COLORS.amber;
-    ctx.fillText(clockText, textX, cy + 13);
+    ctx.fillText("laptop crawls", textX, cy - 12);
+    if (clockText) {
+      ctx.font = `700 22px ${CR_MONO}`;
+      ctx.fillStyle = D_COLORS.coral;
+      ctx.fillText(clockText, textX, cy + 16);
+    }
+  } else {
+    ctx.font = `700 ${compact ? 18 : 22}px ${CR_FONT}`;
+    ctx.fillStyle = D_COLORS.muted;
+    ctx.fillText(compact ? "asleep" : "person asleep", textX, cy - (clockText ? 12 : 0));
+    if (clockText) {
+      ctx.font = `700 ${compact ? 17 : 22}px ${CR_MONO}`;
+      ctx.fillStyle = D_COLORS.amber;
+      ctx.fillText(clockText, textX, cy + 14);
+    }
   }
   ctx.restore();
 }
 
-/** Paint the visible coding-agent worker with stepping gait, directional visor, and physical tool/item. */
+/** Paint the visible coding-agent worker with stepping gait, directional visor, and carried physical item. */
 export function paintAgentWorker(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -871,20 +839,18 @@ export function paintAgentWorker(
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
-  // Optional hijack / state-flip pulse ring
   if (pose.pulse && pose.pulse > 0.01) {
     ctx.beginPath();
-    ctx.arc(0, 0, 26 + pose.pulse * 46, 0, Math.PI * 2);
+    ctx.arc(0, 0, 26 + pose.pulse * 48, 0, Math.PI * 2);
     ctx.strokeStyle = vCol;
-    ctx.globalAlpha = (1 - pose.pulse) * 0.75;
-    ctx.lineWidth = 3;
+    ctx.globalAlpha = (1 - pose.pulse) * 0.8;
+    ctx.lineWidth = 3.2;
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
 
   ctx.rotate(pose.angle);
 
-  // Scanner reading beam (drawn underneath arms if carrying scanner)
   if (pose.carrying.kind === "scanner" && pose.carrying.beamLen > 2) {
     const bl = pose.carrying.beamLen;
     const spread = pose.carrying.beamSpread ?? 0.36;
@@ -892,7 +858,7 @@ export function paintAgentWorker(
     grad.addColorStop(0, pose.carrying.color);
     grad.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.save();
-    ctx.globalAlpha = 0.34;
+    ctx.globalAlpha = 0.36;
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(16, 0);
@@ -903,13 +869,11 @@ export function paintAgentWorker(
     ctx.restore();
   }
 
-  // Subtle floor shadow
   ctx.beginPath();
   ctx.ellipse(-2, 4, 24, 21, 0, 0, Math.PI * 2);
   ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
   ctx.fill();
 
-  // Animated stepping feet visible along left/right sides
   const stepOffset = Math.sin(pose.walkPhase) * 6.5;
   ctx.fillStyle = "#64748b";
   drawRoundedRect(ctx, -6 + stepOffset, -23, 13, 7, 3.5);
@@ -917,7 +881,6 @@ export function paintAgentWorker(
   drawRoundedRect(ctx, -6 - stepOffset, 16, 13, 7, 3.5);
   ctx.fill();
 
-  // Articulated forward arms gripping carried item
   const armExtend = pose.carrying.kind === "none" ? 14 : 24;
   ctx.strokeStyle = "#94a3b8";
   ctx.lineWidth = 5;
@@ -929,16 +892,14 @@ export function paintAgentWorker(
   ctx.lineTo(armExtend, 12);
   ctx.stroke();
 
-  // Main chassis body
   ctx.beginPath();
-  ctx.arc(0, 0, 20, 0, Math.PI * 2);
+  ctx.arc(0, 0, 21, 0, Math.PI * 2);
   ctx.fillStyle = "#0f1c2b";
   ctx.fill();
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.8;
   ctx.strokeStyle = vCol;
   ctx.stroke();
 
-  // Glowing directional visor bar
   ctx.save();
   ctx.shadowColor = vCol;
   ctx.shadowBlur = 12;
@@ -947,28 +908,25 @@ export function paintAgentWorker(
   ctx.fill();
   ctx.restore();
 
-  // Inner antenna / status core dot
   ctx.beginPath();
-  ctx.arc(-5, 0, 4.2, 0, Math.PI * 2);
+  ctx.arc(-5, 0, 4.4, 0, Math.PI * 2);
   ctx.fillStyle = "#e2e8f0";
   ctx.fill();
 
-  // Carried physical item in hands (never abstract!)
   if (pose.carrying.kind === "block") {
     const bCol = pose.carrying.color;
-    drawRoundedRect(ctx, 20, -15, 28, 30, 6);
+    drawRoundedRect(ctx, 20, -17, 36, 34, 7);
     ctx.fillStyle = bCol;
     ctx.fill();
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.8;
     ctx.strokeStyle = "#071019";
     ctx.stroke();
-    // Upright readable label inside block
     ctx.save();
-    ctx.translate(34, 0);
+    ctx.translate(38, 0);
     ctx.rotate(-pose.angle);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `800 10px ${CR_MONO}`;
+    ctx.font = `800 12px ${CR_MONO}`;
     ctx.fillStyle = "#050b12";
     ctx.fillText(pose.carrying.label, 0, 0);
     ctx.restore();
@@ -994,16 +952,15 @@ export function paintAgentWorker(
     ctx.restore();
   } else if (pose.carrying.kind === "key") {
     ctx.save();
-    ctx.translate(31, 0);
+    ctx.translate(32, 0);
     ctx.rotate(-pose.angle);
-    paintKeyGlyph(ctx, 0, 0, 1.15, 1.0);
+    paintKeyGlyph(ctx, 0, 0, 1.25, 1.0);
     ctx.restore();
   }
 
   ctx.restore();
 }
 
-/** Paint short-lived bursts (paper confetti, shock rings, outbound pulses) inside normalized world coordinates. */
 function paintBursts(ctx: CanvasRenderingContext2D, floor: Rect, bursts: readonly FloatingBurst[], compact: boolean): void {
   const s = compact ? 0.65 : 1;
   ctx.save();
@@ -1015,10 +972,10 @@ function paintBursts(ctx: CanvasRenderingContext2D, floor: Rect, bursts: readonl
 
     if (b.kind === "ring" || b.kind === "outbound") {
       ctx.beginPath();
-      ctx.arc(bx, by, (10 + b.age01 * (b.kind === "outbound" ? 68 : 44)) * s, 0, Math.PI * 2);
+      ctx.arc(bx, by, (10 + b.age01 * (b.kind === "outbound" ? 68 : 46)) * s, 0, Math.PI * 2);
       ctx.strokeStyle = b.color;
-      ctx.globalAlpha = a * 0.85;
-      ctx.lineWidth = 2.6 * s;
+      ctx.globalAlpha = a * 0.88;
+      ctx.lineWidth = 2.8 * s;
       ctx.stroke();
     } else if (b.kind === "confetti") {
       ctx.fillStyle = b.color;
@@ -1035,11 +992,11 @@ function paintBursts(ctx: CanvasRenderingContext2D, floor: Rect, bursts: readonl
     } else if (b.kind === "spark") {
       ctx.strokeStyle = b.color;
       ctx.globalAlpha = a;
-      ctx.lineWidth = 2 * s;
-      for (let p = 0; p < 5; p++) {
-        const ang = (p / 5) * Math.PI * 2 + b.seed * 0.2;
+      ctx.lineWidth = 2.4 * s;
+      for (let p = 0; p < 6; p++) {
+        const ang = (p / 6) * Math.PI * 2 + b.seed * 0.2;
         const r0 = (6 + b.age01 * 14) * s;
-        const r1 = (14 + b.age01 * 28) * s;
+        const r1 = (16 + b.age01 * 30) * s;
         ctx.beginPath();
         ctx.moveTo(bx + Math.cos(ang) * r0, by + Math.sin(ang) * r0);
         ctx.lineTo(bx + Math.cos(ang) * r1, by + Math.sin(ang) * r1);
@@ -1060,16 +1017,14 @@ export function paintPersonalWorld(
   title = "your computer",
 ): void {
   ctx.save();
-  // Outer chassis frame
   drawRoundedRect(ctx, outer.x, outer.y, outer.w, outer.h, compact ? 18 : 24);
   ctx.fillStyle = D_COLORS.floorBg;
   ctx.fill();
   ctx.lineWidth = compact ? 2 : 2.5;
-  ctx.strokeStyle = compact ? "rgba(56, 189, 248, 0.44)" : "rgba(158, 178, 196, 0.28)";
+  ctx.strokeStyle = compact ? "rgba(56, 189, 248, 0.48)" : "rgba(158, 178, 196, 0.30)";
   ctx.stroke();
 
-  // Top title bar inside chassis
-  const barH = compact ? 36 : 44;
+  const barH = compact ? 42 : 48;
   ctx.save();
   drawRoundedRect(ctx, outer.x, outer.y, outer.w, outer.h, compact ? 18 : 24);
   ctx.clip();
@@ -1080,20 +1035,20 @@ export function paintPersonalWorld(
 
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.font = `700 ${compact ? 16 : 21}px ${CR_FONT}`;
+  ctx.font = `800 ${compact ? 21 : 24}px ${CR_FONT}`;
   ctx.fillStyle = D_COLORS.ink;
   ctx.fillText(title, outer.x + (compact ? 14 : 20), outer.y + barH / 2);
 
   if (state.statusPill) {
-    ctx.font = `700 ${compact ? 13 : 16}px ${CR_MONO}`;
-    const pw = ctx.measureText(state.statusPill.text).width + (compact ? 16 : 22);
-    const ph = compact ? 22 : 28;
+    ctx.font = `700 ${compact ? 16 : 20}px ${CR_MONO}`;
+    const pw = ctx.measureText(state.statusPill.text).width + (compact ? 18 : 24);
+    const ph = compact ? 26 : 32;
     const px = outer.x + outer.w - pw - (compact ? 10 : 16);
     const py = outer.y + (barH - ph) / 2;
     drawRoundedRect(ctx, px, py, pw, ph, ph / 2);
     ctx.fillStyle = "rgba(7, 14, 22, 0.92)";
     ctx.fill();
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.6;
     ctx.strokeStyle = state.statusPill.color;
     ctx.stroke();
     ctx.textAlign = "center";
@@ -1102,8 +1057,7 @@ export function paintPersonalWorld(
   }
   ctx.restore();
 
-  // Floorplan interior vs bottom sleeping-person nook
-  const nookH = compact ? 86 : 112;
+  const nookH = compact ? 88 : 114;
   const nookPad = compact ? 10 : 14;
   const floor: Rect = {
     x: outer.x + nookPad,
@@ -1118,7 +1072,6 @@ export function paintPersonalWorld(
     h: nookH,
   };
 
-  // Subtle floor corridor tiles
   ctx.save();
   ctx.strokeStyle = "rgba(148, 163, 184, 0.055)";
   ctx.lineWidth = 1;
@@ -1146,12 +1099,16 @@ export function paintPersonalWorld(
 
   paintPhotosRoom(ctx, room(0.02, 0.02, 0.46, 0.30), state.photosRemaining, compact);
   paintDocumentsRoom(ctx, room(0.54, 0.02, 0.98, 0.30), state.docsRemaining, compact);
-  paintProjectsRoom(ctx, room(0.02, 0.36, 0.46, 0.64), state.buildStatus, state.buildFlash, state.ramFill, compact);
+  paintProjectsRoom(ctx, room(0.02, 0.36, 0.46, 0.64), state.buildStatus, state.buildFlash, compact);
   paintKeysDrawerRoom(ctx, room(0.54, 0.36, 0.98, 0.64), state.drawerOpen, state.keysRemaining, compact);
-  paintSsdRoom(ctx, room(0.02, 0.70, 0.54, 0.98), state.ssdWrites, state.ssdFlash, compact);
+  paintDiskRoom(ctx, room(0.02, 0.70, 0.54, 0.98), state.diskSlots, state.diskFlash, state.diskFull, compact, "disk");
   paintNetworkRoom(ctx, room(0.60, 0.70, 0.98, 0.98), state.doorOpen, state.networkWave, compact);
 
   paintBursts(ctx, floor, state.bursts, compact);
+
+  if (state.bouncingDoc) {
+    paintBouncingDoc(ctx, floor, state.bouncingDoc, compact);
+  }
 
   if (state.agent) {
     paintAgentWorker(
@@ -1159,24 +1116,24 @@ export function paintPersonalWorld(
       floor.x + state.agent.x * floor.w,
       floor.y + state.agent.y * floor.h,
       state.agent,
-      compact ? 0.66 : 1.0,
+      compact ? 0.68 : 1.0,
     );
   }
 
-  paintSleepingPersonNook(ctx, nook, frame, compact, state.clockText);
+  paintSleepingPersonNook(ctx, nook, frame, compact, state.clockText, state.laptopCrawl ?? 0);
   ctx.restore();
 }
 
 export interface SeparateMachineState {
   readonly buildStatus: WorldVisualState["buildStatus"];
   readonly buildFlash: number;
-  readonly ramFill: number;
-  readonly ssdWrites: readonly number[];
-  readonly ssdFlash: readonly number[];
+  readonly diskSlots: readonly DiskSlotState[];
+  readonly diskFlash: readonly number[];
+  readonly diskFull: boolean;
   readonly doorOpen: number;
   readonly networkWave: number;
-  readonly showSsd: boolean;
-  readonly projectFilesRemaining?: number; // optional visual project files shredded in Clip 2
+  readonly showDisk: boolean;
+  readonly projectFilesRemaining?: number;
   readonly emptyZoneLabelTop: string;
   readonly emptyZoneLabelMid: string;
   readonly footerLine: string;
@@ -1200,31 +1157,31 @@ export function paintSeparateMachineWorld(
   ctx.strokeStyle = D_COLORS.separateBorder;
   ctx.stroke();
 
-  const barH = 36;
+  const barH = 42;
   ctx.save();
   drawRoundedRect(ctx, outer.x, outer.y, outer.w, outer.h, 18);
   ctx.clip();
   ctx.fillStyle = "rgba(14, 28, 26, 0.94)";
   ctx.fillRect(outer.x, outer.y, outer.w, barH);
-  ctx.fillStyle = "rgba(200, 255, 0, 0.22)";
+  ctx.fillStyle = "rgba(200, 255, 0, 0.24)";
   ctx.fillRect(outer.x, outer.y + barH - 1, outer.w, 1);
 
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.font = `700 16px ${CR_FONT}`;
+  ctx.font = `800 20px ${CR_FONT}`;
   ctx.fillStyle = D_COLORS.lime;
   ctx.fillText("a separate machine", outer.x + 14, outer.y + barH / 2);
 
   if (state.statusPill) {
-    ctx.font = `700 13px ${CR_MONO}`;
-    const pw = ctx.measureText(state.statusPill.text).width + 16;
-    const ph = 22;
+    ctx.font = `700 16px ${CR_MONO}`;
+    const pw = ctx.measureText(state.statusPill.text).width + 18;
+    const ph = 26;
     const px = outer.x + outer.w - pw - 10;
     const py = outer.y + (barH - ph) / 2;
     drawRoundedRect(ctx, px, py, pw, ph, ph / 2);
     ctx.fillStyle = "rgba(7, 14, 22, 0.92)";
     ctx.fill();
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.6;
     ctx.strokeStyle = state.statusPill.color;
     ctx.stroke();
     ctx.textAlign = "center";
@@ -1233,7 +1190,7 @@ export function paintSeparateMachineWorld(
   }
   ctx.restore();
 
-  const nookH = 86;
+  const nookH = 88;
   const pad = 10;
   const floor: Rect = {
     x: outer.x + pad,
@@ -1257,48 +1214,45 @@ export function paintSeparateMachineWorld(
 
   // Top empty dashed area (explicitly NO photos or documents)
   const topEmpty = room(0.02, 0.02, 0.98, 0.30);
-  paintRoomFrame(ctx, topEmpty, "", "rgba(148, 163, 184, 0.24)", true, true);
+  paintRoomFrame(ctx, topEmpty, "", "rgba(148, 163, 184, 0.26)", true, true);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `600 15px ${CR_FONT}`;
-  ctx.fillStyle = "rgba(148, 163, 184, 0.62)";
-  ctx.fillText(state.emptyZoneLabelTop, topEmpty.x + topEmpty.w / 2, topEmpty.y + topEmpty.h / 2);
+  ctx.font = `700 19px ${CR_FONT}`;
+  ctx.fillStyle = "rgba(148, 163, 184, 0.74)";
+  ctx.fillText(state.emptyZoneLabelTop, topEmpty.x + topEmpty.w / 2, topEmpty.y + (state.projectFilesRemaining !== undefined ? 26 : topEmpty.h / 2));
 
-  // Mid-left active projects room
-  paintProjectsRoom(ctx, room(0.02, 0.36, 0.48, 0.64), state.buildStatus, state.buildFlash, state.ramFill, compact);
-
-  // Optional tiny project file icons inside separate machine's top-left when Clip 2 shreds project files
   if (state.projectFilesRemaining !== undefined) {
-    const pf = room(0.06, 0.14, 0.44, 0.27);
+    const pf = room(0.08, 0.14, 0.48, 0.27);
     const cols = 6;
-    const gap = 4;
+    const gap = 5;
     const tw = (pf.w - gap * (cols - 1)) / cols;
     for (let i = 0; i < 6; i++) {
       const alive = i < state.projectFilesRemaining;
       drawRoundedRect(ctx, pf.x + i * (tw + gap), pf.y, tw, pf.h, 3);
-      ctx.fillStyle = alive ? "rgba(52, 211, 153, 0.45)" : "rgba(148, 163, 184, 0.08)";
+      ctx.fillStyle = alive ? "rgba(52, 211, 153, 0.55)" : "rgba(148, 163, 184, 0.08)";
       ctx.fill();
     }
   }
 
-  // Mid-right empty dashed area (explicitly NO keys drawer; top-aligned label so sweeping agent never covers it)
+  // Mid-left active projects room
+  paintProjectsRoom(ctx, room(0.02, 0.36, 0.48, 0.64), state.buildStatus, state.buildFlash, compact);
+
+  // Mid-right empty dashed area (top-aligned label so sweeping agent never covers it)
   const midEmpty = room(0.54, 0.36, 0.98, 0.64);
-  paintRoomFrame(ctx, midEmpty, "", "rgba(148, 163, 184, 0.24)", true, true);
+  paintRoomFrame(ctx, midEmpty, "", "rgba(148, 163, 184, 0.26)", true, true);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `600 14px ${CR_FONT}`;
-  ctx.fillStyle = "rgba(148, 163, 184, 0.72)";
-  ctx.fillText(state.emptyZoneLabelMid, midEmpty.x + midEmpty.w / 2, midEmpty.y + 24);
+  ctx.font = `700 19px ${CR_FONT}`;
+  ctx.fillStyle = "rgba(148, 163, 184, 0.78)";
+  ctx.fillText(state.emptyZoneLabelMid, midEmpty.x + midEmpty.w / 2, midEmpty.y + 26);
 
-  // Bottom-left disposable project disk or empty bay
-  if (state.showSsd) {
-    paintSsdRoom(ctx, room(0.02, 0.70, 0.54, 0.98), state.ssdWrites, state.ssdFlash, compact, "cloud disk");
+  if (state.showDisk) {
+    paintDiskRoom(ctx, room(0.02, 0.70, 0.54, 0.98), state.diskSlots, state.diskFlash, state.diskFull, compact, "cloud disk");
   } else {
     const botEmpty = room(0.02, 0.70, 0.54, 0.98);
-    paintRoomFrame(ctx, botEmpty, "project disk", "rgba(148, 163, 184, 0.24)", true, true);
+    paintRoomFrame(ctx, botEmpty, "cloud disk", "rgba(148, 163, 184, 0.26)", true, true);
   }
 
-  // Bottom-right network door
   paintNetworkRoom(ctx, room(0.60, 0.70, 0.98, 0.98), state.doorOpen, state.networkWave, compact);
 
   paintBursts(ctx, floor, state.bursts, true);
@@ -1309,30 +1263,28 @@ export function paintSeparateMachineWorld(
       floor.x + state.agent.x * floor.w,
       floor.y + state.agent.y * floor.h,
       state.agent,
-      0.66,
+      0.68,
     );
   }
 
-  // Bottom plain status box matching left sleeping nook
   drawRoundedRect(ctx, footer.x, footer.y, footer.w, footer.h, 12);
   ctx.fillStyle = "rgba(12, 24, 22, 0.92)";
   ctx.fill();
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = "rgba(200, 255, 0, 0.34)";
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = "rgba(200, 255, 0, 0.38)";
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `700 17px ${CR_FONT}`;
+  ctx.font = `800 22px ${CR_FONT}`;
   ctx.fillStyle = D_COLORS.lime;
   ctx.fillText("project only", footer.x + footer.w / 2, footer.y + 30);
-  ctx.font = `600 14px ${CR_FONT}`;
-  ctx.fillStyle = D_COLORS.muted;
-  ctx.fillText(state.footerLine, footer.x + footer.w / 2, footer.y + 58);
+  ctx.font = `600 19px ${CR_FONT}`;
+  ctx.fillStyle = D_COLORS.ink;
+  ctx.fillText(state.footerLine, footer.x + footer.w / 2, footer.y + 60);
 
   ctx.restore();
 }
 
-/** Paint the single-or-split world stage smoothly transitioning from full width to side-by-side comparison. */
 export function paintWorldStage(
   ctx: CanvasRenderingContext2D,
   splitProgress: number,
@@ -1348,15 +1300,15 @@ export function paintWorldStage(
     h: DANGER_LAYOUT.stageBottom - DANGER_LAYOUT.stageTop,
   };
   const leftSplit: Rect = {
-    x: 38,
+    x: 34,
     y: DANGER_LAYOUT.stageTop,
-    w: 486,
+    w: 492,
     h: DANGER_LAYOUT.stageBottom - DANGER_LAYOUT.stageTop,
   };
   const rightSplit: Rect = {
-    x: 556,
+    x: 554,
     y: DANGER_LAYOUT.stageTop,
-    w: 486,
+    w: 492,
     h: DANGER_LAYOUT.stageBottom - DANGER_LAYOUT.stageTop,
   };
 
@@ -1379,8 +1331,7 @@ export function paintWorldStage(
       { x: rightSplit.x + slideX, y: rightSplit.y, w: rightSplit.w, h: rightSplit.h },
       separateState,
     );
-    // Crisp glowing center divider line
-    ctx.strokeStyle = "rgba(200, 255, 0, 0.28)";
+    ctx.strokeStyle = "rgba(200, 255, 0, 0.30)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(DANGER_LAYOUT.cx, DANGER_LAYOUT.stageTop + 14);
@@ -1390,291 +1341,244 @@ export function paintWorldStage(
   }
 }
 
-export interface StatusCardOptions {
-  readonly title: string;
-  readonly badge: string;
-  readonly badgeColor: string;
-  readonly lines: readonly { readonly text: string; readonly color?: string; readonly mono?: boolean }[];
+export interface StoryLine {
+  readonly text: string;
+  readonly color?: string;
+  readonly mono?: boolean;
 }
 
-/** Paint clean bottom detail card (y = 1378..1668) for status, command path comparison, or notes. */
-export function paintDetailCard(ctx: CanvasRenderingContext2D, opts: StatusCardOptions): void {
+/**
+ * Paint a phone-legible bottom story card (y = 1398..1672).
+ * Enforces AT MOST TWO explanatory lines on screen at once, every line strictly >= 30 px!
+ */
+export function paintStoryCard(
+  ctx: CanvasRenderingContext2D,
+  lines: readonly StoryLine[],
+  borderColor = "rgba(158, 178, 196, 0.30)",
+): void {
   const { cardLeft: x, cardTop: y, cardWidth: w, cardHeight: h } = DANGER_LAYOUT;
+  const shown = lines.slice(0, 2);
+
   ctx.save();
-  drawRoundedRect(ctx, x, y, w, h, 22);
-  ctx.fillStyle = "rgba(7, 13, 21, 0.95)";
+  drawRoundedRect(ctx, x, y, w, h, 24);
+  ctx.fillStyle = "rgba(7, 13, 21, 0.96)";
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(158, 178, 196, 0.24)";
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = borderColor;
   ctx.stroke();
 
-  const barH = 50;
-  ctx.save();
-  drawRoundedRect(ctx, x, y, w, h, 22);
-  ctx.clip();
-  ctx.fillStyle = "rgba(14, 24, 36, 0.96)";
-  ctx.fillRect(x, y, w, barH);
-  ctx.fillStyle = "rgba(148, 163, 184, 0.16)";
-  ctx.fillRect(x, y + barH - 1, w, 1);
+  // Subtle left accent stripe
+  drawRoundedRect(ctx, x + 16, y + 32, 6, h - 64, 3);
+  ctx.fillStyle = borderColor;
+  ctx.fill();
 
-  ctx.textBaseline = "middle";
+  const maxLineW = w - 76;
   ctx.textAlign = "left";
-  ctx.font = `700 20px ${CR_FONT}`;
-  ctx.fillStyle = D_COLORS.muted;
-  ctx.fillText(opts.title, x + 26, y + barH / 2);
+  ctx.textBaseline = "middle";
 
-  // Right status pill
-  ctx.font = `700 18px ${CR_MONO}`;
-  const pw = Math.min(440, ctx.measureText(opts.badge).width + 28);
-  const px = x + w - pw - 20;
-  const py = y + 9;
-  drawRoundedRect(ctx, px, py, pw, 32, 16);
-  ctx.fillStyle = "rgba(6, 12, 18, 0.92)";
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = opts.badgeColor;
-  ctx.stroke();
-  ctx.textAlign = "center";
-  ctx.fillStyle = opts.badgeColor;
-  ctx.fillText(opts.badge, px + pw / 2, y + barH / 2);
-
-  // Body lines (up to 4 crisp well-spaced rows)
-  const bodyTop = y + barH + 22;
-  const rowH = Math.min(54, (h - barH - 36) / Math.max(1, opts.lines.length));
-  for (let i = 0; i < opts.lines.length; i++) {
-    const ln = opts.lines[i];
-    const ly = bodyTop + i * rowH + rowH * 0.45;
-    ctx.textAlign = "left";
-    ctx.font = ln.mono ? `700 23px ${CR_MONO}` : `600 24px ${CR_FONT}`;
-    const maxLineW = w - 52;
-    const measured = ctx.measureText(ln.text).width;
-    if (measured > maxLineW) {
-      const sz = Math.floor(((ln.mono ? 23 : 24) * maxLineW) / measured);
-      ctx.font = ln.mono ? `700 ${sz}px ${CR_MONO}` : `600 ${sz}px ${CR_FONT}`;
+  // Helper: render a line at >= 30 px, wrapping into 2 clean lines only if needed (never shrinking below 30 px!)
+  const drawLineBlock = (ln: StoryLine, centerY: number, basePx: number) => {
+    const family = ln.mono ? CR_MONO : CR_FONT;
+    const weight = ln.mono ? 700 : 700;
+    let sz = basePx;
+    ctx.font = `${weight} ${sz}px ${family}`;
+    const mw = ctx.measureText(ln.text).width;
+    if (mw > maxLineW) {
+      sz = Math.max(30, Math.floor((sz * maxLineW) / mw));
+      ctx.font = `${weight} ${sz}px ${family}`;
     }
     ctx.fillStyle = ln.color ?? D_COLORS.ink;
-    ctx.fillText(ln.text, x + 26, ly);
+    if (ctx.measureText(ln.text).width <= maxLineW) {
+      ctx.fillText(ln.text, x + 44, centerY);
+    } else {
+      // Split into 2 balanced sub-lines at 30 px so nothing ever shrinks below 30 px!
+      const words = ln.text.split(" ");
+      const mid = Math.ceil(words.length / 2);
+      const a = words.slice(0, mid).join(" ");
+      const b = words.slice(mid).join(" ");
+      ctx.font = `${weight} 30px ${family}`;
+      ctx.fillText(a, x + 44, centerY - 20);
+      ctx.fillText(b, x + 44, centerY + 20);
+    }
+  };
+
+  if (shown.length === 1) {
+    drawLineBlock(shown[0], y + h * 0.5, 34);
+  } else if (shown.length === 2) {
+    drawLineBlock(shown[0], y + h * 0.34, 32);
+    drawLineBlock(shown[1], y + h * 0.69, 31);
   }
-  ctx.restore();
   ctx.restore();
 }
 
 export interface CommandCardOptions {
   readonly intendedPath: string;
   readonly actualPath: string;
-  readonly highlightActual: number; // 0..1
+  readonly highlightActual: number;
   readonly promptsLabel: string;
-  readonly secondLine?: string;
 }
 
-/** Paint Clip 2's unmistakable intended-path vs actual-path command card. */
+/** Paint Clip 2's phone-legible intended-vs-actual path command card (every line strictly >= 30 px). */
 export function paintCommandPathCard(ctx: CanvasRenderingContext2D, opts: CommandCardOptions): void {
   const { cardLeft: x, cardTop: y, cardWidth: w, cardHeight: h } = DANGER_LAYOUT;
   const hi = clamp01(opts.highlightActual);
 
   ctx.save();
-  drawRoundedRect(ctx, x, y, w, h, 22);
+  drawRoundedRect(ctx, x, y, w, h, 24);
   ctx.fillStyle = "rgba(7, 13, 21, 0.96)";
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = hi > 0.3 ? "rgba(251, 113, 133, 0.52)" : "rgba(158, 178, 196, 0.24)";
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = hi > 0.3 ? "rgba(251, 113, 133, 0.62)" : "rgba(158, 178, 196, 0.28)";
   ctx.stroke();
 
-  const barH = 48;
-  ctx.save();
-  drawRoundedRect(ctx, x, y, w, h, 22);
-  ctx.clip();
-  ctx.fillStyle = "rgba(14, 24, 36, 0.96)";
-  ctx.fillRect(x, y, w, barH);
-  ctx.fillStyle = "rgba(148, 163, 184, 0.16)";
-  ctx.fillRect(x, y + barH - 1, w, 1);
+  // Row 1: intended path (>= 30 px)
+  const r1y = y + 26;
+  const r1h = 100;
+  drawRoundedRect(ctx, x + 22, r1y, w - 44, r1h, 16);
+  ctx.fillStyle = "rgba(52, 211, 153, 0.09)";
+  ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = "rgba(52, 211, 153, 0.42)";
+  ctx.stroke();
 
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  ctx.font = `700 20px ${CR_FONT}`;
+  ctx.font = `700 30px ${CR_FONT}`;
   ctx.fillStyle = D_COLORS.muted;
-  ctx.fillText("command card", x + 26, y + barH / 2);
+  ctx.fillText("meant", x + 44, r1y + r1h / 2);
+  ctx.font = `800 32px ${CR_MONO}`;
+  ctx.fillStyle = D_COLORS.emerald;
+  ctx.fillText(opts.intendedPath, x + 186, r1y + r1h / 2);
 
-  // Prompts status pill
-  ctx.font = `700 18px ${CR_MONO}`;
-  const pw = ctx.measureText(opts.promptsLabel).width + 28;
-  const px = x + w - pw - 20;
-  drawRoundedRect(ctx, px, y + 8, pw, 32, 16);
-  ctx.fillStyle = "rgba(251, 113, 133, 0.14)";
+  // Row 2: actual path used (>= 30 px) + prompts off badge (30 px)
+  const r2y = r1y + r1h + 22;
+  const r2h = 102;
+  drawRoundedRect(ctx, x + 22, r2y, w - 44, r2h, 16);
+  ctx.fillStyle = `rgba(251, 113, 133, ${(0.10 + 0.18 * hi).toFixed(3)})`;
   ctx.fill();
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = hi > 0.2 ? 2.8 : 1.8;
+  ctx.strokeStyle = hi > 0.2 ? D_COLORS.coral : "rgba(251, 113, 133, 0.45)";
+  ctx.stroke();
+
+  ctx.font = `700 30px ${CR_FONT}`;
+  ctx.fillStyle = D_COLORS.coral;
+  ctx.fillText("used", x + 44, r2y + r2h / 2);
+  ctx.font = `800 36px ${CR_MONO}`;
+  ctx.fillStyle = D_COLORS.ink;
+  ctx.fillText(opts.actualPath, x + 186, r2y + r2h / 2);
+
+  // Right pill: prompts off (30 px!)
+  ctx.font = `700 30px ${CR_FONT}`;
+  const pw = ctx.measureText(opts.promptsLabel).width + 34;
+  const ph = 52;
+  const px = x + w - 40 - pw;
+  const py = r2y + (r2h - ph) / 2;
+  drawRoundedRect(ctx, px, py, pw, ph, 26);
+  ctx.fillStyle = "rgba(8, 14, 22, 0.94)";
+  ctx.fill();
+  ctx.lineWidth = 2;
   ctx.strokeStyle = D_COLORS.coral;
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.fillStyle = D_COLORS.coral;
-  ctx.fillText(opts.promptsLabel, px + pw / 2, y + barH / 2);
+  ctx.fillText(opts.promptsLabel, px + pw / 2, r2y + r2h / 2);
 
-  // Row 1: intended path
-  const r1y = y + barH + 20;
-  drawRoundedRect(ctx, x + 22, r1y, w - 44, 62, 12);
-  ctx.fillStyle = "rgba(52, 211, 153, 0.08)";
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "rgba(52, 211, 153, 0.34)";
-  ctx.stroke();
-
-  ctx.textAlign = "left";
-  ctx.font = `600 19px ${CR_FONT}`;
-  ctx.fillStyle = D_COLORS.muted;
-  ctx.fillText("meant to clean", x + 40, r1y + 31);
-  ctx.font = `700 25px ${CR_MONO}`;
-  ctx.fillStyle = D_COLORS.emerald;
-  ctx.fillText(opts.intendedPath, x + 252, r1y + 31);
-
-  // Row 2: actual path used
-  const r2y = r1y + 76;
-  drawRoundedRect(ctx, x + 22, r2y, w - 44, 68, 12);
-  ctx.fillStyle = `rgba(251, 113, 133, ${(0.08 + 0.16 * hi).toFixed(3)})`;
-  ctx.fill();
-  ctx.lineWidth = hi > 0.2 ? 2.4 : 1.5;
-  ctx.strokeStyle = hi > 0.2 ? D_COLORS.coral : "rgba(251, 113, 133, 0.42)";
-  ctx.stroke();
-
-  ctx.font = `700 19px ${CR_FONT}`;
-  ctx.fillStyle = D_COLORS.coral;
-  ctx.fillText("path actually used", x + 40, r2y + 34);
-  ctx.font = `800 27px ${CR_MONO}`;
-  ctx.fillStyle = D_COLORS.ink;
-  ctx.fillText(opts.actualPath, x + 252, r2y + 34);
-
-  if (opts.secondLine) {
-    ctx.textAlign = "center";
-    ctx.font = `600 20px ${CR_FONT}`;
-    ctx.fillStyle = D_COLORS.muted;
-    ctx.fillText(opts.secondLine, x + w / 2, y + h - 22);
-  }
-  ctx.restore();
   ctx.restore();
 }
 
 export interface WebPageCardOptions {
-  readonly pageTitle: string;
-  readonly normalLine1: string;
-  readonly normalLine2: string;
+  readonly normalLine: string;
   readonly hiddenInstruction: string;
-  /** 0..1 scanner sweep position across the invisible ink band. */
   readonly reveal01: number;
-  /** 0..1 scanner sweep position across normal text. */
   readonly normalScan01: number;
-  readonly badgeText: string;
-  readonly badgeColor: string;
 }
 
-/** Paint Clip 3's web page card where invisible ink lights up vivid magenta ONLY as the agent reads across it. */
+/** Paint Clip 3's phone-legible web page card (2 clean >= 30 px lines: ordinary text + glowing invisible ink). */
 export function paintWebPageInkCard(ctx: CanvasRenderingContext2D, opts: WebPageCardOptions): void {
   const { cardLeft: x, cardTop: y, cardWidth: w, cardHeight: h } = DANGER_LAYOUT;
   const rev = clamp01(opts.reveal01);
 
   ctx.save();
-  drawRoundedRect(ctx, x, y, w, h, 22);
+  drawRoundedRect(ctx, x, y, w, h, 24);
   ctx.fillStyle = "rgba(7, 13, 21, 0.96)";
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = rev > 0.08 ? "rgba(244, 63, 142, 0.65)" : "rgba(56, 189, 248, 0.34)";
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = rev > 0.08 ? "rgba(244, 63, 142, 0.75)" : "rgba(56, 189, 248, 0.42)";
   ctx.stroke();
 
-  const barH = 48;
-  ctx.save();
-  drawRoundedRect(ctx, x, y, w, h, 22);
-  ctx.clip();
-  ctx.fillStyle = "rgba(14, 24, 36, 0.96)";
-  ctx.fillRect(x, y, w, barH);
-  ctx.fillStyle = "rgba(148, 163, 184, 0.16)";
-  ctx.fillRect(x, y + barH - 1, w, 1);
+  // Top band: ordinary visible page text (31 px)
+  const topY = y + 26;
+  const topH = 92;
+  drawRoundedRect(ctx, x + 22, topY, w - 44, topH, 16);
+  ctx.fillStyle = "rgba(14, 24, 36, 0.85)";
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+  ctx.stroke();
 
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  ctx.font = `700 20px ${CR_FONT}`;
-  ctx.fillStyle = D_COLORS.cyan;
-  ctx.fillText(opts.pageTitle, x + 26, y + barH / 2);
-
-  ctx.font = `700 17px ${CR_MONO}`;
-  const pw = ctx.measureText(opts.badgeText).width + 26;
-  const px = x + w - pw - 20;
-  drawRoundedRect(ctx, px, y + 8, pw, 32, 16);
-  ctx.fillStyle = "rgba(6, 12, 18, 0.92)";
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = opts.badgeColor;
-  ctx.stroke();
-  ctx.textAlign = "center";
-  ctx.fillStyle = opts.badgeColor;
-  ctx.fillText(opts.badgeText, px + pw / 2, y + barH / 2);
-
-  // Ordinary visible page text
-  const n1y = y + barH + 34;
-  const n2y = n1y + 42;
-  ctx.textAlign = "left";
-  ctx.font = `600 22px ${CR_FONT}`;
+  ctx.font = `700 31px ${CR_FONT}`;
+  const maxW = w - 88;
+  if (ctx.measureText(opts.normalLine).width > maxW) {
+    ctx.font = `700 30px ${CR_FONT}`;
+  }
   ctx.fillStyle = D_COLORS.ink;
-  ctx.fillText(opts.normalLine1, x + 32, n1y);
-  ctx.fillStyle = D_COLORS.muted;
-  ctx.fillText(opts.normalLine2, x + 32, n2y);
+  ctx.fillText(opts.normalLine, x + 44, topY + topH / 2);
 
-  // Cyan reading highlight while scanning normal text
   if (opts.normalScan01 > 0.01 && opts.normalScan01 < 0.99) {
-    const scanX = x + 28 + opts.normalScan01 * (w - 56);
+    const scanX = x + 36 + opts.normalScan01 * (w - 72);
     ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
-    ctx.fillRect(x + 26, n1y - 18, scanX - (x + 26), 76);
+    ctx.fillRect(x + 28, topY + 6, scanX - (x + 28), topH - 12);
     ctx.fillStyle = D_COLORS.cyan;
-    ctx.fillRect(scanX - 2, n1y - 20, 4, 80);
+    ctx.fillRect(scanX - 2, topY + 4, 4, topH - 8);
   }
 
-  // Hidden instruction band (appears blank to human eyes until the agent's reading beam lights up the invisible ink!)
-  const bandX = x + 24;
-  const bandY = n2y + 34;
-  const bandW = w - 48;
-  const bandH = 88;
-  drawRoundedRect(ctx, bandX, bandY, bandW, bandH, 14);
-  ctx.fillStyle = rev > 0.02 ? `rgba(244, 63, 142, ${(0.08 + 0.14 * rev).toFixed(3)})` : "rgba(15, 25, 38, 0.35)";
+  // Lower invisible-ink band (32 px bold mono revealed strictly behind scanner sweep!)
+  const bandX = x + 22;
+  const bandY = topY + topH + 22;
+  const bandW = w - 44;
+  const bandH = 110;
+  drawRoundedRect(ctx, bandX, bandY, bandW, bandH, 16);
+  ctx.fillStyle = rev > 0.02 ? `rgba(244, 63, 142, ${(0.10 + 0.16 * rev).toFixed(3)})` : "rgba(15, 25, 38, 0.40)";
   ctx.fill();
-  ctx.lineWidth = rev > 0.02 ? 2 : 1.2;
-  ctx.strokeStyle = rev > 0.02 ? D_COLORS.magenta : "rgba(148, 163, 184, 0.12)";
-  if (rev <= 0.02) ctx.setLineDash([6, 6]);
+  ctx.lineWidth = rev > 0.02 ? 2.4 : 1.5;
+  ctx.strokeStyle = rev > 0.02 ? D_COLORS.magenta : "rgba(148, 163, 184, 0.18)";
+  if (rev <= 0.02) ctx.setLineDash([7, 7]);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Faint hint label before reveal, vivid label once revealed
-  ctx.font = `700 15px ${CR_MONO}`;
-  ctx.fillStyle = rev > 0.05 ? D_COLORS.magenta : "rgba(148, 163, 184, 0.25)";
-  ctx.fillText(rev > 0.05 ? "invisible text lit up by agent reader" : "looks blank to your eyes", bandX + 18, bandY + 23);
-
-  // Invisible ink text clipped progressively behind the moving beam
-  if (rev > 0.01) {
+  if (rev <= 0.03) {
+    ctx.font = `600 30px ${CR_FONT}`;
+    ctx.fillStyle = "rgba(148, 163, 184, 0.30)";
+    ctx.fillText("looks blank to your eyes", bandX + 24, bandY + bandH / 2);
+  } else {
     const revealW = bandW * rev;
     ctx.save();
     ctx.beginPath();
     ctx.rect(bandX, bandY, revealW, bandH);
     ctx.clip();
-    ctx.shadowColor = "rgba(244, 63, 142, 0.85)";
-    ctx.shadowBlur = 14;
-    ctx.font = `800 24px ${CR_MONO}`;
-    const maxW = bandW - 36;
-    const tw = ctx.measureText(opts.hiddenInstruction).width;
-    if (tw > maxW) {
-      ctx.font = `800 ${Math.floor((24 * maxW) / tw)}px ${CR_MONO}`;
+    ctx.shadowColor = "rgba(244, 63, 142, 0.90)";
+    ctx.shadowBlur = 16;
+    ctx.font = `800 32px ${CR_MONO}`;
+    const mw = bandW - 44;
+    if (ctx.measureText(opts.hiddenInstruction).width > mw) {
+      ctx.font = `800 30px ${CR_MONO}`;
     }
     ctx.fillStyle = "#ffe4ef";
-    ctx.fillText(opts.hiddenInstruction, bandX + 18, bandY + 58);
+    ctx.fillText(opts.hiddenInstruction, bandX + 22, bandY + bandH / 2);
     ctx.restore();
 
-    // Glowing vertical scanner beam line sweeping across the invisible ink
     if (rev < 0.995) {
       const beamX = bandX + revealW;
       ctx.save();
       ctx.shadowColor = D_COLORS.magenta;
       ctx.shadowBlur = 18;
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(beamX - 2, bandY + 6, 4, bandH - 12);
+      ctx.fillRect(beamX - 2, bandY + 8, 4, bandH - 16);
       ctx.restore();
     }
   }
-  ctx.restore();
   ctx.restore();
 }
 
@@ -1698,12 +1602,10 @@ export function paintClosingOverlay(
   const cy = 920;
 
   ctx.save();
-  // Soft veil over the stage only (keeping top wordmark and bottom brand area completely clear!)
-  ctx.fillStyle = `rgba(3, 7, 11, ${(0.76 * backdropIn).toFixed(3)})`;
-  ctx.fillRect(0, 174, DANGER_LAYOUT.width, 1510);
+  ctx.fillStyle = `rgba(3, 7, 11, ${(0.78 * backdropIn).toFixed(3)})`;
+  ctx.fillRect(0, 170, DANGER_LAYOUT.width, 1516);
 
-  // High-contrast centered closing card
-  const cw = 900;
+  const cw = 920;
   const ch = 360;
   ctx.save();
   ctx.globalAlpha = backdropIn;
@@ -1711,40 +1613,37 @@ export function paintClosingOverlay(
   drawRoundedRect(ctx, -cw / 2, -ch / 2, cw, ch, 30);
   ctx.fillStyle = "rgba(8, 16, 24, 0.97)";
   ctx.fill();
-  ctx.lineWidth = 2.6;
-  ctx.strokeStyle = "rgba(200, 255, 0, 0.52)";
+  ctx.lineWidth = 2.8;
+  ctx.strokeStyle = "rgba(200, 255, 0, 0.56)";
   ctx.stroke();
 
-  // Lime accent bar
-  drawRoundedRect(ctx, -44, -132, 88, 6, 3);
+  drawRoundedRect(ctx, -46, -132, 92, 6, 3);
   ctx.fillStyle = D_COLORS.lime;
   ctx.fill();
 
-  // Line 1: run agents on a separate machine (single crisp line)
   ctx.save();
   ctx.globalAlpha = line1In;
   ctx.translate(0, (1 - line1In) * 14);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `800 44px ${CR_FONT}`;
+  ctx.font = `800 45px ${CR_FONT}`;
   ctx.fillStyle = D_COLORS.ink;
   ctx.fillText("run agents on a separate machine", 0, -40);
   ctx.restore();
 
-  // Line 2: oyren.ai/codespaces (bright lime pill)
   if (line2In > 0.001) {
     ctx.save();
     ctx.globalAlpha = line2In;
     ctx.translate(0, 88 + (1 - line2In) * 14);
     ctx.scale(0.95 + 0.05 * line2In, 0.95 + 0.05 * line2In);
-    const pillW = 540;
-    const pillH = 82;
-    drawRoundedRect(ctx, -pillW / 2, -pillH / 2, pillW, pillH, 41);
+    const pillW = 560;
+    const pillH = 84;
+    drawRoundedRect(ctx, -pillW / 2, -pillH / 2, pillW, pillH, 42);
     ctx.fillStyle = D_COLORS.lime;
     ctx.fill();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `800 38px ${CR_MONO}`;
+    ctx.font = `800 40px ${CR_MONO}`;
     ctx.fillStyle = "#03080a";
     ctx.fillText("oyren.ai/codespaces", 0, 1);
     ctx.restore();
@@ -1754,7 +1653,6 @@ export function paintClosingOverlay(
   ctx.restore();
 }
 
-/** Interpolate agent pose smoothly along a multi-waypoint path with exact heading and stepping gait. */
 export function sampleWaypointPath(
   waypoints: readonly { readonly x: number; readonly y: number }[],
   progress01: number,

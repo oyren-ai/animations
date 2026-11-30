@@ -1,7 +1,7 @@
 import { VIDEO } from "../settings.ts";
 
 export type DangerSlug =
-  | "danger-disk-wear"
+  | "danger-disk"
   | "danger-files-access"
   | "danger-prompt-injection"
   | "danger-three-cut";
@@ -24,9 +24,11 @@ export interface DangerSpec {
 export type DangerSoundKind =
   | "footstep"
   | "pickup"
-  | "ssdWrite"
+  | "diskWrite"
+  | "diskFull"
+  | "diskBounce"
+  | "crawlTick"
   | "buildFail"
-  | "swapSpill"
   | "shred"
   | "drawerOpen"
   | "keyLift"
@@ -43,8 +45,8 @@ export interface DangerSoundEvent {
   readonly frame: number;
   readonly kind: DangerSoundKind;
   readonly pan: number; // -1..1
-  readonly pitch?: number; // optional frequency multiplier or Hz hint
-  readonly gain?: number; // 0..1.5
+  readonly pitch?: number;
+  readonly gain?: number;
 }
 
 export interface DangerAudioResult {
@@ -55,9 +57,14 @@ export interface DangerAudioResult {
 
 export type AgentVisorMode = "cyan" | "amber" | "coral" | "magenta" | "lime";
 
+export type DiskBlockKind = "build" | "logs" | "cache" | "copy";
+
+/** Storage slot code in the 40-cell disk bay: 0=free, 1=existing user data, 2=build, 3=logs, 4=cache, 5=copy. */
+export type DiskSlotState = 0 | 1 | 2 | 3 | 4 | 5;
+
 export type AgentCarriedItem =
   | { readonly kind: "none" }
-  | { readonly kind: "block"; readonly label: "build" | "logs" | "cache" | "swap"; readonly color: string }
+  | { readonly kind: "block"; readonly label: DiskBlockKind; readonly color: string }
   | { readonly kind: "cutter"; readonly spinning: boolean }
   | { readonly kind: "key" }
   | { readonly kind: "scanner"; readonly color: string; readonly beamLen: number; readonly beamSpread?: number };
@@ -70,7 +77,7 @@ export interface AgentPose {
   readonly walkPhase: number;
   readonly visor: AgentVisorMode;
   readonly carrying: AgentCarriedItem;
-  readonly pulse?: number; // 0..1 ripple around agent
+  readonly pulse?: number;
 }
 
 export interface FloatingBurst {
@@ -82,35 +89,46 @@ export interface FloatingBurst {
   readonly seed: number;
 }
 
+export interface BouncingDocState {
+  readonly x: number;
+  readonly y: number;
+  readonly rejected: boolean;
+  readonly label?: string;
+}
+
 export interface WorldVisualState {
   /** Remaining photo tiles (0..18). */
   readonly photosRemaining: number;
   /** Remaining document stacks (0..18). */
   readonly docsRemaining: number;
   /** Build station state. */
-  readonly buildStatus: "idle" | "running" | "failed" | "clean";
+  readonly buildStatus: "idle" | "running" | "failed" | "nospace" | "clean";
   readonly buildFlash: number; // 0..1
-  /** RAM bar 0..1 (optional; shown when > 0). */
-  readonly ramFill: number;
   /** Keys drawer slide open amount 0..1. */
   readonly drawerOpen: number;
   /** Keys remaining in the drawer (0..3). */
   readonly keysRemaining: number;
-  /** 40 SSD cells (8 cols x 5 rows): integer rewrite count per cell. */
-  readonly ssdWrites: readonly number[];
-  /** 40 SSD cells: transient flash brightness 0..1. */
-  readonly ssdFlash: readonly number[];
+  /** 40 disk capacity blocks (8 cols x 5 rows): 0=free, 1=existing, 2..5=agent output. */
+  readonly diskSlots: readonly DiskSlotState[];
+  /** 40 disk cells transient write flash 0..1. */
+  readonly diskFlash: readonly number[];
+  /** True once disk reaches 100% capacity (40/40). */
+  readonly diskFull: boolean;
   /** Network door swing open 0..1. */
   readonly doorOpen: number;
   /** Outbound pulse wave 0..1 at the network door. */
   readonly networkWave: number;
   /** Night clock label on bedside nook (e.g. "02:15"). */
   readonly clockText?: string;
+  /** When > 0, bedside laptop shows stuttering crawl spinner. */
+  readonly laptopCrawl?: number;
+  /** Optional visible document attempting to save and bouncing off a full disk. */
+  readonly bouncingDoc?: BouncingDocState | null;
   /** Active agent pose inside this world (null if no agent in this machine). */
   readonly agent: AgentPose | null;
   /** Short-lived visual effects inside normalized world coords. */
   readonly bursts: readonly FloatingBurst[];
-  /** Optional status stamp inside the machine (e.g., "untouched" or "no personal files"). */
+  /** Optional concise header status pill on chassis bar. */
   readonly statusPill?: { readonly text: string; readonly color: string };
 }
 
