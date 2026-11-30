@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import { Composition, Folder } from "remotion";
 import { OYREN_END_CARD_FRAMES, OyrenRepoEndCardComposition } from "./brand/OyrenBrand.tsx";
 import { STYLES } from "./ball-drop/sim.ts";
@@ -28,6 +29,8 @@ import { PATATE_COMPOSITIONS, PATATE_TOTAL_FRAMES } from "./patate/themes.ts";
 import { SHOWCASE_TOTAL_FRAMES } from "./repo-showcase/timing.ts";
 import { SETPIECE_COMPOSITIONS } from "./setpieces/index.ts";
 import { TOTAL_FRAMES, VIDEO } from "./settings.ts";
+import { STORY_CATALOG, STORY_FPS } from "./stories/catalog.ts";
+import { StoryShell } from "./stories/StoryShell.tsx";
 import { STRING_ROUNDS } from "./string-arena/sim.ts";
 import { getSwarmTiming, SWARM_DEFINITIONS } from "./swarm/themes.ts";
 
@@ -39,6 +42,21 @@ export function Root() {
 
   return (
     <>
+      <Folder name="Stories">
+        {STORY_CATALOG.map((story) => (
+          <Composition
+            key={story.id}
+            id={story.id}
+            component={StoryShell as unknown as ComponentType<Record<string, unknown>>}
+            width={VIDEO.width}
+            height={VIDEO.height}
+            fps={STORY_FPS}
+            durationInFrames={Math.round(story.durationSec * STORY_FPS)}
+            defaultProps={{ slug: story.slug }}
+          />
+        ))}
+      </Folder>
+
       <Folder name="Code-Reels">
         {CODE_REEL_COMPOSITIONS.map((reel) => (
           <Composition
