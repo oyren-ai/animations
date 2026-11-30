@@ -1,3 +1,5 @@
+import { mulberry32 } from "../shared/prng.ts";
+import { asNodeBuffer, encodeStereoPcm16WavBytes } from "../shared/wav.ts";
 import type { MidiNote, ParsedMidi } from "./types.ts";
 
 /**
@@ -121,16 +123,6 @@ function clamp(x: number, lo: number, hi: number): number {
 }
 
 /** Small, fast, well-distributed seeded PRNG returning floats in [0, 1). */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function noteHz(pitch: number): number {
   return 440 * Math.pow(2, (pitch - 69) / 12);
@@ -1047,29 +1039,7 @@ export function renderNotes(notes: readonly MidiNote[], options: SynthOptions = 
 
 /** 16-bit PCM stereo WAV: 44-byte RIFF header followed by interleaved little-endian samples. */
 export function encodeWavPcm16(audio: StereoAudio): Buffer {
-  const frames = audio.left.length;
-  if (audio.right.length !== frames) throw new RangeError("Left and right channels must have the same length");
-  const dataBytes = frames * 4;
-  const wav = Buffer.alloc(44 + dataBytes);
-  wav.write("RIFF", 0, "ascii");
-  wav.writeUInt32LE(36 + dataBytes, 4);
-  wav.write("WAVEfmt ", 8, "ascii");
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20); // PCM
-  wav.writeUInt16LE(2, 22); // channels
-  wav.writeUInt32LE(audio.sampleRate, 24);
-  wav.writeUInt32LE(audio.sampleRate * 4, 28); // byte rate
-  wav.writeUInt16LE(4, 32); // block align
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36, "ascii");
-  wav.writeUInt32LE(dataBytes, 40);
-  let offset = 44;
-  for (let i = 0; i < frames; i++) {
-    wav.writeInt16LE(Math.round(clamp(audio.left[i], -1, 1) * 32767), offset);
-    wav.writeInt16LE(Math.round(clamp(audio.right[i], -1, 1) * 32767), offset + 2);
-    offset += 4;
-  }
-  return wav;
+  return asNodeBuffer(encodeStereoPcm16WavBytes(audio.left, audio.right, audio.sampleRate));
 }
 
 /**

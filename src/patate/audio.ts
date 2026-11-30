@@ -1,12 +1,77 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SAMPLE_RATE, SAMPLES_PER_FRAME } from "../audio.ts";
+import { asNodeBuffer, encodeMonoPcm16WavBytes } from "../shared/wav.ts";
 import { VIDEO } from "../settings.ts";
 import type { PatateTrace } from "./sim.ts";
 import type { PatateVoiceStem } from "./themes.ts";
 
 const stemCache = new Map<PatateVoiceStem, Float32Array>();
+
+function resolveRemotionBundledFfmpeg(): string | null {
+  try {
+    const req = createRequire(import.meta.url);
+    const cliReq = createRequire(req.resolve("@remotion/cli/package.json"));
+    const rendReq = createRequire(cliReq.resolve("@remotion/renderer/package.json"));
+    const candidates = [
+      `@remotion/compositor-${process.platform}-${process.arch}-gnu`,
+      `@remotion/compositor-${process.platform}-${process.arch}-musl`,
+      `@remotion/compositor-${process.platform}-${process.arch}`,
+      `@remotion/compositor-${process.platform}-${process.arch}-msvc`,
+    ];
+    const binName = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+    for (const pkg of candidates) {
+      try {
+        const bin = join(dirname(rendReq.resolve(`${pkg}/package.json`)), binName);
+        if (existsSync(bin)) return bin;
+      } catch {
+        // try next platform package
+      }
+    }
+  } catch {
+    // ignore if renderer is unavailable
+  }
+  return null;
+}
+
+function resolveFfmpegBin(): string {
+  if (process.env.FFMPEG_PATH && existsSync(process.env.FFMPEG_PATH)) {
+    return process.env.FFMPEG_PATH;
+  }
+  const probe = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" });
+  if (!probe.error && probe.status === 0) return "ffmpeg";
+  return resolveRemotionBundledFfmpeg() ?? "ffmpeg";
+}
+
+let cachedFfmpegBin: string | undefined;
+
+function decodeMonoWavPcm16(wav: Buffer): Float32Array {
+  if (wav.byteLength < 44 || wav.toString("ascii", 0, 4) !== "RIFF") {
+    throw new Error("Invalid WAV output while decoding Patate stem");
+  }
+  let offset = 12;
+  while (offset + 8 <= wav.byteLength) {
+    const id = wav.toString("ascii", offset, offset + 4);
+    const size = wav.readUInt32LE(offset + 4);
+    const dataStart = offset + 8;
+    if (id === "data") {
+      const byteLen = size === 0xffffffff || dataStart + size > wav.byteLength
+        ? wav.byteLength - dataStart
+        : size;
+      const sampleCount = Math.floor(byteLen / 2);
+      const pcm = new Float32Array(sampleCount);
+      for (let i = 0; i < sampleCount; i++) {
+        pcm[i] = wav.readInt16LE(dataStart + i * 2) / 32768;
+      }
+      return pcm;
+    }
+    offset = dataStart + size + (size & 1);
+  }
+  throw new Error("Missing data chunk in WAV output while decoding Patate stem");
+}
 
 export function loadFrenchStemPcm(stem: PatateVoiceStem): Float32Array {
   const cached = stemCache.get(stem);
@@ -18,35 +83,37 @@ export function loadFrenchStemPcm(stem: PatateVoiceStem): Float32Array {
     throw new Error(`Missing French voice stem file: ${mp3Path}`);
   }
 
+  cachedFfmpegBin ??= resolveFfmpegBin();
   const res = spawnSync(
-    "ffmpeg",
-    [
-      "-v",
-      "error",
-      "-i",
-      mp3Path,
-      "-f",
-      "f32le",
-      "-ac",
-      "1",
-      "-ar",
-      String(SAMPLE_RATE),
-      "pipe:1",
-    ],
+    cachedFfmpegBin,
+    ["-v", "error", "-i", mp3Path, "-f", "f32le", "-ac", "1", "-ar", String(SAMPLE_RATE), "pipe:1"],
     { maxBuffer: 16 * 1024 * 1024 },
   );
   if (res.error) throw res.error;
-  if (res.status !== 0) {
-    throw new Error(
-      `ffmpeg failed decoding ${stem}.mp3: ${res.stderr?.toString("utf8") ?? ""}`,
-    );
-  }
 
-  const buf = res.stdout;
-  const sampleCount = Math.floor(buf.byteLength / 4);
-  const pcm = new Float32Array(sampleCount);
-  for (let i = 0; i < sampleCount; i++) {
-    pcm[i] = buf.readFloatLE(i * 4);
+  let pcm: Float32Array;
+  if (res.status === 0) {
+    const buf = res.stdout;
+    const sampleCount = Math.floor(buf.byteLength / 4);
+    pcm = new Float32Array(sampleCount);
+    for (let i = 0; i < sampleCount; i++) {
+      pcm[i] = buf.readFloatLE(i * 4);
+    }
+  } else {
+    // Minimal ffmpeg builds (such as Remotion's bundled compositor binary) omit raw f32le muxers
+    // but support standard PCM16 WAV output.
+    const wavRes = spawnSync(
+      cachedFfmpegBin,
+      ["-v", "error", "-i", mp3Path, "-f", "wav", "-ac", "1", "-ar", String(SAMPLE_RATE), "pipe:1"],
+      { maxBuffer: 16 * 1024 * 1024 },
+    );
+    if (wavRes.error) throw wavRes.error;
+    if (wavRes.status !== 0) {
+      throw new Error(
+        `ffmpeg failed decoding ${stem}.mp3: ${wavRes.stderr?.toString("utf8") ?? res.stderr?.toString("utf8") ?? ""}`,
+      );
+    }
+    pcm = decodeMonoWavPcm16(wavRes.stdout);
   }
   stemCache.set(stem, pcm);
   return pcm;
@@ -102,25 +169,7 @@ export interface ScheduledVoiceClip {
 }
 
 function encodeMonoPcm16Wav(samples: Float32Array): Buffer {
-  const sampleCount = samples.length;
-  const wav = Buffer.alloc(44 + sampleCount * 2);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(SAMPLE_RATE, 24);
-  wav.writeUInt32LE(SAMPLE_RATE * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(sampleCount * 2, 40);
-  for (let i = 0; i < sampleCount; i++) {
-    const clamped = Math.max(-1, Math.min(1, samples[i]));
-    wav.writeInt16LE(Math.round(clamped * 32767), 44 + i * 2);
-  }
-  return wav;
+  return asNodeBuffer(encodeMonoPcm16WavBytes(samples, SAMPLE_RATE));
 }
 
 /**

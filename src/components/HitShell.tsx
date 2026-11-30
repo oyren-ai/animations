@@ -1,10 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   AbsoluteFill,
   Audio,
-  cancelRender,
-  continueRender,
-  delayRender,
   Sequence,
   staticFile,
   useCurrentFrame,
@@ -14,21 +11,10 @@ import { getHit } from "../hits/index.ts";
 import { HIT_CLOSING_FRAMES, type AnyHitComposition } from "../hits/types.ts";
 import { VIDEO } from "../settings.ts";
 import { REEL_SAFE_BOUNDS } from "../shared/reelUtils.ts";
-import { theme } from "../theme.ts";
+import { useBundledFonts } from "../shared/useBundledFonts.ts";
 import { END_CARD_COPY, GetTheCodeEndCard } from "./GetTheCodeEndCard.tsx";
 
-let hitFontsPromise: Promise<FontFace[][]> | undefined;
-function ensureHitFontsLoaded() {
-  const family = JSON.stringify(theme.fontFamily);
-  hitFontsPromise ??= Promise.all([
-    document.fonts.load("500 20px " + family),
-    document.fonts.load("600 20px " + family),
-    document.fonts.load("700 24px " + family),
-    document.fonts.load("800 32px " + family),
-    document.fonts.load("900 64px " + family),
-  ]);
-  return hitFontsPromise;
-}
+const HIT_FONT_SPECS = ["500 20px", "600 20px", "700 24px", "800 32px", "900 64px"] as const;
 
 function HitStage({ comp }: { comp: AnyHitComposition }) {
   const frame = useCurrentFrame();
@@ -72,20 +58,7 @@ export function HitShell({ slug }: { slug: string }) {
     throw new Error("HitShell requires 60 fps");
   }
   const comp = useMemo(() => getHit(slug), [slug]);
-  const [ready, setReady] = useState(false);
-  const [handle] = useState(() => delayRender(`Load bundled font for ${slug}`));
-
-  useEffect(() => {
-    ensureHitFontsLoaded()
-      .then((sets) => {
-        if (!sets.every((s) => s.length > 0)) {
-          throw new Error("Bundled font failed to load");
-        }
-        setReady(true);
-        continueRender(handle);
-      })
-      .catch(cancelRender);
-  }, [handle]);
+  const ready = useBundledFonts(HIT_FONT_SPECS, `Load bundled font for ${slug}`);
 
   return (
     <AbsoluteFill style={{ background: "#05070b" }}>

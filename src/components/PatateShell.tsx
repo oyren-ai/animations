@@ -1,10 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   AbsoluteFill,
   Audio,
-  cancelRender,
-  continueRender,
-  delayRender,
   Sequence,
   staticFile,
   useCurrentFrame,
@@ -12,7 +9,7 @@ import {
 } from "remotion";
 import { VIDEO } from "../settings.ts";
 import { REEL_SAFE_BOUNDS } from "../shared/reelUtils.ts";
-import { theme } from "../theme.ts";
+import { useBundledFonts } from "../shared/useBundledFonts.ts";
 import { paintPatateFrame } from "../patate/paint.ts";
 import { simulatePatate } from "../patate/sim.ts";
 import {
@@ -22,16 +19,7 @@ import {
 } from "../patate/themes.ts";
 import { END_CARD_COPY, GetTheCodeEndCard } from "./GetTheCodeEndCard.tsx";
 
-let patateFontsPromise: Promise<FontFace[][]> | undefined;
-function ensurePatateFontsLoaded() {
-  const family = JSON.stringify(theme.fontFamily);
-  patateFontsPromise ??= Promise.all([
-    document.fonts.load("500 28px " + family),
-    document.fonts.load("700 36px " + family),
-    document.fonts.load("900 50px " + family),
-  ]);
-  return patateFontsPromise;
-}
+const PATATE_FONT_SPECS = ["500 28px", "700 36px", "900 50px"] as const;
 
 function PatateClosingCard() {
   const frame = useCurrentFrame();
@@ -73,20 +61,7 @@ export function PatateShell({ slug }: { slug: PatateCompositionSlug }) {
   if (fps !== VIDEO.fps) {
     throw new Error("PatateShell requires 60 fps");
   }
-  const [ready, setReady] = useState(false);
-  const [handle] = useState(() => delayRender("Load bundled font for PatateShell"));
-
-  useEffect(() => {
-    ensurePatateFontsLoaded()
-      .then((sets) => {
-        if (!sets.every((s) => s.length > 0)) {
-          throw new Error("Bundled font failed to load");
-        }
-        setReady(true);
-        continueRender(handle);
-      })
-      .catch(cancelRender);
-  }, [handle]);
+  const ready = useBundledFonts(PATATE_FONT_SPECS, "Load bundled font for PatateShell");
 
   return (
     <AbsoluteFill style={{ background: "#080a16" }}>

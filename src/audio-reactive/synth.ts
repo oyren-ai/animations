@@ -1,3 +1,5 @@
+import { encodeStereoPcm16WavBytes } from "../shared/wav.ts";
+
 export const STEREO_SAMPLE_RATE = 48000;
 export const SPECTRUM_BIN_COUNT = 32;
 
@@ -478,42 +480,8 @@ export function calibrateStereoMaster(
   };
 }
 
-function writeAscii(bytes: Uint8Array, offset: number, text: string): void {
-  for (let i = 0; i < text.length; i++) {
-    bytes[offset + i] = text.charCodeAt(i) & 0xff;
-  }
-}
-
 export function encodeStereoPcm16Wav(left: Float32Array, right: Float32Array): Uint8Array {
-  if (left.length !== right.length) {
-    throw new RangeError(`Channel length mismatch: left=${left.length}, right=${right.length}`);
-  }
-  const sampleCount = left.length;
-  const dataBytes = sampleCount * 4;
-  const wav = new Uint8Array(44 + dataBytes);
-  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
-
-  writeAscii(wav, 0, "RIFF");
-  view.setUint32(4, 36 + dataBytes, true);
-  writeAscii(wav, 8, "WAVEfmt ");
-  view.setUint32(16, 16, true); // PCM fmt chunk size
-  view.setUint16(20, 1, true); // AudioFormat = 1 (PCM)
-  view.setUint16(22, 2, true); // NumChannels = 2 (Stereo)
-  view.setUint32(24, STEREO_SAMPLE_RATE, true);
-  view.setUint32(28, STEREO_SAMPLE_RATE * 4, true); // ByteRate = 48000 * 2 * 2
-  view.setUint16(32, 4, true); // BlockAlign = 4
-  view.setUint16(34, 16, true); // BitsPerSample = 16
-  writeAscii(wav, 36, "data");
-  view.setUint32(40, dataBytes, true);
-
-  for (let i = 0; i < sampleCount; i++) {
-    const l = Math.max(-1, Math.min(1, left[i]));
-    const r = Math.max(-1, Math.min(1, right[i]));
-    const offset = 44 + i * 4;
-    view.setInt16(offset, Math.round(l * 32767), true);
-    view.setInt16(offset + 2, Math.round(r * 32767), true);
-  }
-  return wav;
+  return encodeStereoPcm16WavBytes(left, right, STEREO_SAMPLE_RATE);
 }
 
 const SPECTRUM_FREQS = Array.from({ length: SPECTRUM_BIN_COUNT }, (_, idx) => {

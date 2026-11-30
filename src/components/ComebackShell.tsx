@@ -1,10 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   AbsoluteFill,
   Audio,
-  cancelRender,
-  continueRender,
-  delayRender,
   Sequence,
   staticFile,
   useCurrentFrame,
@@ -19,20 +16,11 @@ import {
 } from "../comebacks/index.ts";
 import { VIDEO } from "../settings.ts";
 import { REEL_SAFE_BOUNDS } from "../shared/reelUtils.ts";
+import { useBundledFonts } from "../shared/useBundledFonts.ts";
 import { theme } from "../theme.ts";
 import { END_CARD_COPY, GetTheCodeEndCard } from "./GetTheCodeEndCard.tsx";
 
-let comebackFontsPromise: Promise<FontFace[][]> | undefined;
-function ensureComebackFontsLoaded() {
-  const family = JSON.stringify(theme.fontFamily);
-  comebackFontsPromise ??= Promise.all([
-    document.fonts.load("600 18px " + family),
-    document.fonts.load("700 22px " + family),
-    document.fonts.load("800 28px " + family),
-    document.fonts.load("900 36px " + family),
-  ]);
-  return comebackFontsPromise;
-}
+const COMEBACK_FONT_SPECS = ["600 18px", "700 22px", "800 28px", "900 36px"] as const;
 
 function ComebackClosingCard({ closingFrames }: { closingFrames: number }) {
   const frame = useCurrentFrame();
@@ -80,20 +68,7 @@ export function ComebackShell({ slug }: { slug: ComebackSlug }) {
     throw new Error(`Unknown comeback composition slug: ${slug}`);
   }
 
-  const [ready, setReady] = useState(false);
-  const [handle] = useState(() => delayRender(`Load bundled font for ${slug}`));
-
-  useEffect(() => {
-    ensureComebackFontsLoaded()
-      .then((sets) => {
-        if (!sets.every((s) => s.length > 0)) {
-          throw new Error("Bundled font failed to load");
-        }
-        setReady(true);
-        continueRender(handle);
-      })
-      .catch(cancelRender);
-  }, [handle]);
+  const ready = useBundledFonts(COMEBACK_FONT_SPECS, `Load bundled font for ${slug}`);
 
   return (
     <AbsoluteFill style={{ background: theme.colors.comebackHudShellBackground }}>
