@@ -23,6 +23,8 @@ import { buildRopeHarpScore } from "../src/music-rope-harp/score.ts";
 import { synthesizePieceWav } from "../src/music/synth.ts";
 import { synthesizePatateWav } from "../src/patate/audio.ts";
 import { PATATE_COMPOSITIONS, simulatePatate } from "../src/patate/sim.ts";
+import { synthesizePrimeSpiralAudio } from "../src/prime-spiral/audio.ts";
+import { PRIME_FPS, TOTAL_FRAMES as PRIME_TOTAL_FRAMES, simulatePrimeSpiral } from "../src/prime-spiral/sim.ts";
 import { synthesizeShowcaseWav } from "../src/repo-showcase/audio.ts";
 import { SHOWCASE_TOTAL_FRAMES } from "../src/repo-showcase/timing.ts";
 import { SETPIECE_COMPOSITIONS } from "../src/setpieces/index.ts";
@@ -245,6 +247,14 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+if (matches("PrimeSpiral", "prime-spiral")) {
+  const trace = simulatePrimeSpiral();
+  const audio = synthesizePrimeSpiralAudio(trace);
+  const audioDigest = writeWav("prime-spiral", audio.wav);
+  results.push({ id: "PrimeSpiral", fps: PRIME_FPS, frames: PRIME_TOTAL_FRAMES, channels: 2, sampleRate: 48000, audioDigest });
+  console.log(`PrimeSpiral: ${trace.primes.length} primes; ${PRIME_TOTAL_FRAMES} frames at ${PRIME_FPS} fps; peak=${audio.peakDb.toFixed(2)}dBFS rms=${audio.rmsDb.toFixed(2)}dBFS`);
 }
 
 if (onlyFilter) {

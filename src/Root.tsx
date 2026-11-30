@@ -10,6 +10,8 @@ import { FourierExplainerShell } from "./components/FourierExplainerShell.tsx";
 import { GpuAudioSceneShell } from "./components/GpuAudioSceneShell.tsx";
 import { HitShell } from "./components/HitShell.tsx";
 import { PatateShell } from "./components/PatateShell.tsx";
+import { PRIME_SPIRAL_ID, PrimeSpiralShell } from "./prime-spiral/PrimeSpiralShell.tsx";
+import { PRIME_FPS, TOTAL_FRAMES as PRIME_TOTAL_FRAMES } from "./prime-spiral/sim.ts";
 import { getReelArenaTiming, ReelArenaShell } from "./components/ReelArenaShell.tsx";
 import { RepoShowcaseShell } from "./components/RepoShowcaseShell.tsx";
 import { SetPieceShell } from "./components/SetPieceShell.tsx";
@@ -50,6 +52,17 @@ export function Root() {
             defaultProps={{ slug: reel.spec.slug }}
           />
         ))}
+      </Folder>
+
+      <Folder name="Originals">
+        <Composition
+          id={PRIME_SPIRAL_ID}
+          component={PrimeSpiralShell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={PRIME_FPS}
+          durationInFrames={PRIME_TOTAL_FRAMES}
+        />
       </Folder>
 
       <Folder name="Physics-Set-Pieces">
