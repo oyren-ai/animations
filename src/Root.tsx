@@ -16,6 +16,8 @@ import { getReelArenaTiming, ReelArenaShell } from "./components/ReelArenaShell.
 import { RepoShowcaseShell } from "./components/RepoShowcaseShell.tsx";
 import { SetPieceShell } from "./components/SetPieceShell.tsx";
 import { SwarmShell } from "./components/SwarmShell.tsx";
+import { TriadShell } from "./components/TriadShell.tsx";
+import { getTriadTiming, TRIAD_DEFINITIONS } from "./swarm/triads.ts";
 import { EXPLAINER_FRAMES, EXPLAINER_SLUG } from "./country-maps/explainer.ts";
 import { COUNTRY_MAPS } from "./country-maps/fourier.ts";
 import { DROP_STYLES } from "./drop-arenas/sim.ts";
@@ -106,6 +108,19 @@ export function Root() {
           durationInFrames={ROPE_HARP_TOTAL_FRAMES + OYREN_END_CARD_FRAMES}
           defaultProps={{ slug: "music-rope-harp" }}
         />
+      </Folder>
+
+      <Folder name="Viral-Triads">
+        {TRIAD_DEFINITIONS.map((triad) => (
+          <Composition
+            key={triad.id}
+            id={triad.id}
+            component={TriadShell}
+            {...FRAME_SPEC}
+            durationInFrames={getTriadTiming(triad.slug).totalFrames + OYREN_END_CARD_FRAMES}
+            defaultProps={{ slug: triad.slug }}
+          />
+        ))}
       </Folder>
 
       <Folder name="Who-Wins-Contests">

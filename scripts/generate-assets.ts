@@ -37,6 +37,7 @@ import { synthesizeContestWav } from "../src/contests/audio.ts";
 import { CONTEST_DEFINITIONS, simulateContestDefinition } from "../src/contests/definitions.ts";
 import { synthesizeSwarmWav } from "../src/swarm/audio.ts";
 import { simulateSwarmDefinition, SWARM_DEFINITIONS } from "../src/swarm/themes.ts";
+import { asSwarmAudioDefinition, simulateTriadDefinition, TRIAD_DEFINITIONS } from "../src/swarm/triads.ts";
 import { generateMidiAssets } from "./generate-midi-assets.ts";
 
 function parseOnlyFlag(argv: readonly string[]): string | null {
@@ -210,6 +211,24 @@ for (const contest of CONTEST_DEFINITIONS) {
   });
   console.log(
     `${contest.id}: ${trace.events.length} events; winner=${contest.teams[trace.winner].name} @ ${(trace.winFrame / VIDEO.fps).toFixed(2)}s; ${trace.totalFrames} frames (${(trace.totalFrames / VIDEO.fps).toFixed(2)}s + 3.00s endcard); peak=${audio.peakDb.toFixed(2)}dBFS`,
+  );
+}
+
+for (const triad of TRIAD_DEFINITIONS) {
+  if (!matches(triad.id, triad.slug)) continue;
+  const trace = simulateTriadDefinition(triad.slug);
+  const audioDigest = writeWav(triad.slug, synthesizeSwarmWav(trace, asSwarmAudioDefinition(triad)));
+  results.push({
+    id: triad.id,
+    seed: triad.config.seed,
+    seedScore: triad.seedScore,
+    frames: trace.totalFrames,
+    winFrame: trace.winFrame,
+    winner: triad.skin.types[trace.winner].name,
+    audioDigest,
+  });
+  console.log(
+    `${triad.id}: ${trace.events.length} events; winner=${triad.skin.types[trace.winner].name} @ ${(trace.winFrame / VIDEO.fps).toFixed(2)}s; ${trace.totalFrames} frames (${(trace.totalFrames / VIDEO.fps).toFixed(2)}s + 3.00s endcard)`,
   );
 }
 
