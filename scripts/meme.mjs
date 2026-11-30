@@ -324,6 +324,8 @@ export function buildMemeRenderPlan(parsed, cwd = process.cwd()) {
     throw new Error(`--end (${endSec}) must be greater than --start (${startSec}).`);
   }
 
+  // Explicitly set top, bottom, labels, and captions so Remotion never merges
+  // Studio defaultProps back onto CLI renders when a flag is omitted.
   const props = {
     src: "",
     mediaKind,
@@ -332,9 +334,9 @@ export function buildMemeRenderPlan(parsed, cwd = process.cwd()) {
     cropX: parsed.cropX ?? spec.cropX ?? 0.5,
     cropY: parsed.cropY ?? spec.cropY ?? 0.5,
     ...(parsed.padColor ?? spec.padColor ? { padColor: parsed.padColor ?? spec.padColor } : {}),
-    ...(parsed.top ?? spec.top ? { top: parsed.top ?? spec.top } : {}),
-    ...(parsed.bottom ?? spec.bottom ? { bottom: parsed.bottom ?? spec.bottom } : {}),
-    ...(labels.length > 0 ? { labels } : {}),
+    top: parsed.top ?? spec.top ?? "",
+    bottom: parsed.bottom ?? spec.bottom ?? "",
+    labels,
     style,
     uppercase: Boolean(parsed.uppercase ?? spec.uppercase ?? false),
     watermark: Boolean(parsed.watermark ?? spec.watermark ?? false),
@@ -346,7 +348,7 @@ export function buildMemeRenderPlan(parsed, cwd = process.cwd()) {
     props.audio = audio;
     props.fps = parsed.fps ?? spec.fps ?? 30;
     props.captionStyle = captionStyle;
-    if (captions.length > 0) props.captions = captions;
+    props.captions = captions;
     if (endSec !== undefined) props.endSec = endSec;
     if (parsed.durationSec ?? spec.durationSec) {
       props.durationSec = Number(parsed.durationSec ?? spec.durationSec);

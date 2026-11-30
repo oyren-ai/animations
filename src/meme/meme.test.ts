@@ -369,6 +369,23 @@ test("CLI parser builds deterministic plans for photos, videos, JSON specs, and 
     assert.ok(vidCli.includes("--codec=h264"));
     assert.ok(vidCli.includes("--audio-codec=aac"));
 
+    // Omitted text flags explicitly emit empty strings/arrays so Studio defaultProps never leak into CLI renders
+    const labelsOnlyPlan = buildMemeRenderPlan(
+      parseMemeCliArgs(["--src", "photo.jpg", "--labels", labelsFile, "--out", "out/labels.jpg"]),
+      tmp,
+    );
+    assert.equal(labelsOnlyPlan.props.top, "");
+    assert.equal(labelsOnlyPlan.props.bottom, "");
+    assert.equal(labelsOnlyPlan.props.labels?.length, 1);
+
+    const topOnlyVidPlan = buildMemeRenderPlan(
+      parseMemeCliArgs(["--src", "clip.mp4", "--top", "Only top", "--out", "out/top.mp4"]),
+      tmp,
+    );
+    assert.equal(topOnlyVidPlan.props.bottom, "");
+    assert.deepEqual(topOnlyVidPlan.props.captions, []);
+    assert.deepEqual(topOnlyVidPlan.props.labels, []);
+
     // Timed captions rejected on image outputs
     assert.throws(() =>
       buildMemeRenderPlan(
