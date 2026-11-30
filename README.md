@@ -149,6 +149,14 @@ Every composition renders at `1080 × 1920` and `60 fps` with deterministic loca
 | `MathGrowthSmash` | Split-screen asymmetric smash race: `64` constant-damage cyan orbs (`250 dmg/hit`) race ahead through Floors 1–3 while `1` lone Fibonacci orb (`dmg = Fib(hits)`) starts at `1, 1, 2, 3, 5...` before igniting past `14.9M -> 102.3M` to cleave the `100M` vault — paired with live `onFloorBounce()` code. | Swap Fibonacci for Tribonacci or `2^n` in `src/code-reels/math-growth-smash.ts`. |
 | `TokenBucketFlow` | Physical API rate-limiter machine: an overhead nozzle drips `2 tokens/sec` into a calibrated 8-slot glass reservoir feeding a horizontal request rail; steady traffic gets `200 OK` chimes until a `4.0 req/s` burst drains the tank and triggers crimson `HTTP 429` rejections, synchronized line-for-line with `allowRequest()`. | Adjust `BUCKET_CAPACITY`, `REFILL_RATE`, or burst cadence in `src/code-reels/token-bucket-flow.ts`. |
 
+### Originals (`Originals`, 30 fps)
+
+| Composition ID | What happens | Good first remix |
+| --- | --- | --- |
+| `PrimeSpiral` | The Ulam spiral, built live: a sieve of Eratosthenes marks every prime up to `501 × 501 = 251,001`, the numbers wind out from the centre, and each prime lights up (with its own note) while the counter shows the true prime count `π(n)`. Zoomed out, diagonal lines of primes appear; the densest diagonal is found by counting primes on every diagonal. Then a spiral that starts at `41` shows Euler's `n² + n + 41` lighting one diagonal for `n = 0 … 39` and breaking at `n = 40` (`1681 = 41 × 41`). Renders at `30 fps`. | Change `COUNT_KEYS` (pace) or `SPIRAL_SIDE` in `src/prime-spiral/sim.ts`, or try another polynomial such as `n² − n + 41`. |
+
+Render it with `pnpm render:fast PrimeSpiral out/prime-spiral.mp4`.
+
 ### Physics Set Pieces (`Physics-Set-Pieces`)
 
 | Composition ID | What happens | Good first remix |
