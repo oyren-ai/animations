@@ -26,6 +26,7 @@ import { PATATE_COMPOSITIONS, simulatePatate } from "../src/patate/sim.ts";
 import { synthesizeShowcaseWav } from "../src/repo-showcase/audio.ts";
 import { SHOWCASE_TOTAL_FRAMES } from "../src/repo-showcase/timing.ts";
 import { SETPIECE_COMPOSITIONS } from "../src/setpieces/index.ts";
+import { getSortRaceTrace, SORT_FPS, SORT_RACE_ID, SORT_RACE_SLUG, synthesizeSortRaceAudio } from "../src/sort-race/index.ts";
 import { TOTAL_FRAMES, VIDEO } from "../src/settings.ts";
 import {
   buildCombinedStringTimeline,
@@ -245,6 +246,25 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+if (matches(SORT_RACE_ID, SORT_RACE_SLUG)) {
+  const trace = getSortRaceTrace();
+  const audio = synthesizeSortRaceAudio(trace);
+  const audioDigest = writeWav(SORT_RACE_SLUG, audio.wav);
+  results.push({
+    id: SORT_RACE_ID,
+    seed: trace.seed,
+    fps: SORT_FPS,
+    frames: trace.totalFrames,
+    channels: 2,
+    sampleRate: 48000,
+    audioDigest,
+  });
+  console.log(
+    `${SORT_RACE_ID}: ${trace.totalFrames} frames at ${SORT_FPS} fps (${(trace.totalFrames / SORT_FPS).toFixed(2)}s); ` +
+      `x${trace.speedMultiplier} after frame ${trace.liveEnd}; peak=${audio.peakDb.toFixed(2)}dBFS rms=${audio.rmsDb.toFixed(2)}dBFS`,
+  );
 }
 
 if (onlyFilter) {

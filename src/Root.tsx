@@ -13,6 +13,7 @@ import { PatateShell } from "./components/PatateShell.tsx";
 import { getReelArenaTiming, ReelArenaShell } from "./components/ReelArenaShell.tsx";
 import { RepoShowcaseShell } from "./components/RepoShowcaseShell.tsx";
 import { SetPieceShell } from "./components/SetPieceShell.tsx";
+import { SortRaceShell } from "./components/SortRaceShell.tsx";
 import { SwarmShell } from "./components/SwarmShell.tsx";
 import { EXPLAINER_FRAMES, EXPLAINER_SLUG } from "./country-maps/explainer.ts";
 import { COUNTRY_MAPS } from "./country-maps/fourier.ts";
@@ -27,6 +28,7 @@ import { ROPE_HARP_TOTAL_FRAMES } from "./music-rope-harp/score.ts";
 import { PATATE_COMPOSITIONS, PATATE_TOTAL_FRAMES } from "./patate/themes.ts";
 import { SHOWCASE_TOTAL_FRAMES } from "./repo-showcase/timing.ts";
 import { SETPIECE_COMPOSITIONS } from "./setpieces/index.ts";
+import { getSortRaceTrace, SORT_FPS, SORT_RACE_ID } from "./sort-race/index.ts";
 import { TOTAL_FRAMES, VIDEO } from "./settings.ts";
 import { STRING_ROUNDS } from "./string-arena/sim.ts";
 import { getSwarmTiming, SWARM_DEFINITIONS } from "./swarm/themes.ts";
@@ -39,6 +41,18 @@ export function Root() {
 
   return (
     <>
+      <Folder name="Originals">
+        <Composition
+          id={SORT_RACE_ID}
+          component={SortRaceShell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={SORT_FPS}
+          durationInFrames={getSortRaceTrace().totalFrames}
+          defaultProps={{}}
+        />
+      </Folder>
+
       <Folder name="Code-Reels">
         {CODE_REEL_COMPOSITIONS.map((reel) => (
           <Composition
