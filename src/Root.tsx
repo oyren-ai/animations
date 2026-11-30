@@ -19,6 +19,15 @@ import { COUNTRY_MAPS } from "./country-maps/fourier.ts";
 import { DROP_STYLES } from "./drop-arenas/sim.ts";
 import { GPU_AUDIO_COMPOSITIONS } from "./gpu-scenes/index.ts";
 import { HIT_COMPOSITIONS } from "./hits/index.ts";
+import { MemeImage, MemeVideo } from "./meme/MemeScene.tsx";
+import {
+  calculateMemeImageMetadata,
+  calculateMemeVideoMetadata,
+  DEFAULT_MEME_IMAGE_PROPS,
+  DEFAULT_MEME_VIDEO_PROPS,
+  MEME_DEFAULT_FPS,
+  MEME_SHAPES,
+} from "./meme/types.ts";
 import { MidiCompositions } from "./midi/compositions.tsx";
 import { MusicShell } from "./music/MusicShell.tsx";
 import { CARPET_TOTAL_FRAMES } from "./music-carpet/score.ts";
@@ -252,6 +261,29 @@ export function Root() {
           {...FRAME_SPEC}
           durationInFrames={OYREN_END_CARD_FRAMES}
           defaultProps={{}}
+        />
+      </Folder>
+
+      <Folder name="Memes">
+        <Composition
+          id="MemeImage"
+          component={MemeImage}
+          width={MEME_SHAPES.square.width}
+          height={MEME_SHAPES.square.height}
+          fps={MEME_DEFAULT_FPS}
+          durationInFrames={1}
+          defaultProps={DEFAULT_MEME_IMAGE_PROPS}
+          calculateMetadata={calculateMemeImageMetadata}
+        />
+        <Composition
+          id="MemeVideo"
+          component={MemeVideo}
+          width={MEME_SHAPES.vertical.width}
+          height={MEME_SHAPES.vertical.height}
+          fps={MEME_DEFAULT_FPS}
+          durationInFrames={MEME_DEFAULT_FPS * 6}
+          defaultProps={DEFAULT_MEME_VIDEO_PROPS}
+          calculateMetadata={calculateMemeVideoMetadata}
         />
       </Folder>
     </>
