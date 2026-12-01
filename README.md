@@ -149,6 +149,12 @@ Every composition renders at `1080 × 1920` and `60 fps` with deterministic loca
 | `MathGrowthSmash` | Split-screen asymmetric smash race: `64` constant-damage cyan orbs (`250 dmg/hit`) race ahead through Floors 1–3 while `1` lone Fibonacci orb (`dmg = Fib(hits)`) starts at `1, 1, 2, 3, 5...` before igniting past `14.9M -> 102.3M` to cleave the `100M` vault — paired with live `onFloorBounce()` code. | Swap Fibonacci for Tribonacci or `2^n` in `src/code-reels/math-growth-smash.ts`. |
 | `TokenBucketFlow` | Physical API rate-limiter machine: an overhead nozzle drips `2 tokens/sec` into a calibrated 8-slot glass reservoir feeding a horizontal request rail; steady traffic gets `200 OK` chimes until a `4.0 req/s` burst drains the tank and triggers crimson `HTTP 429` rejections, synchronized line-for-line with `allowRequest()`. | Adjust `BUCKET_CAPACITY`, `REFILL_RATE`, or burst cadence in `src/code-reels/token-bucket-flow.ts`. |
 
+### Originals (`Originals`, 30 fps)
+
+| Composition ID | What happens | Good first remix |
+| --- | --- | --- |
+| `RingEscapeOwnMusic` / `RingEscapeNoMusic` | 3,000 thin concentric rings, each with one gap that turns at its own speed, and a small ball bouncing inside the innermost ring with real elastic physics (no gravity, gap ends are moving obstacles). The ball is thicker than the ring spacing, so it only escapes when several neighbouring gaps line up; each escape shatters the ring into streaks and the centre counter shows the true number of rings left. The seed was picked by `scripts/ring-escape-search.ts` (near misses early, then one big run). The own-music version plays an original piano/soft-synth piece at 20 % inside a ring and full volume at each escape (easing back over 0.6 s); the no-music version keeps only the bounce and shatter sounds, and `scripts/ring-escape-times.ts` prints every escape time for lining up a licensed song. | Change `GAP`, `BALL_R` or the rotation law (`OMEGA0`, `OMEGA_A`, `OMEGA_J`) in `src/ring-escape/sim.ts` and re-run the search. |
+
 ### Physics Set Pieces (`Physics-Set-Pieces`)
 
 | Composition ID | What happens | Good first remix |

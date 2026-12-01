@@ -24,6 +24,15 @@ import { synthesizePieceWav } from "../src/music/synth.ts";
 import { synthesizePatateWav } from "../src/patate/audio.ts";
 import { PATATE_COMPOSITIONS, simulatePatate } from "../src/patate/sim.ts";
 import { synthesizeShowcaseWav } from "../src/repo-showcase/audio.ts";
+import { synthesizeRingEscapeAudio } from "../src/ring-escape/audio.ts";
+import {
+  RING_FPS,
+  SCENE_SECONDS as RING_SCENE_SECONDS,
+  TOTAL_FRAMES as RING_TOTAL_FRAMES,
+  TRACE_FILE as RING_TRACE_FILE,
+  simulateRings,
+  traceToJson,
+} from "../src/ring-escape/sim.ts";
 import { SHOWCASE_TOTAL_FRAMES } from "../src/repo-showcase/timing.ts";
 import { SETPIECE_COMPOSITIONS } from "../src/setpieces/index.ts";
 import { TOTAL_FRAMES, VIDEO } from "../src/settings.ts";
@@ -245,6 +254,20 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+for (const variant of [
+  { id: "RingEscapeOwnMusic", slug: "ring-escape-own-music", music: true },
+  { id: "RingEscapeNoMusic", slug: "ring-escape-no-music", music: false },
+]) {
+  if (!matches(variant.id, variant.slug)) continue;
+  const trace = simulateRings();
+  // the browser reads this run instead of re-simulating it (see TRACE_FILE in src/ring-escape/sim.ts)
+  writeFileSync(new URL(`../public/generated/${RING_TRACE_FILE}`, import.meta.url), traceToJson(trace));
+  const audio = synthesizeRingEscapeAudio(trace, variant.music, RING_SCENE_SECONDS);
+  const audioDigest = writeWav(variant.slug, audio.wav);
+  results.push({ id: variant.id, fps: RING_FPS, frames: RING_TOTAL_FRAMES, channels: 2, sampleRate: 48000, audioDigest });
+  console.log(`${variant.id}: ${trace.escapes.length} escapes, ${trace.bounces.length} bounces; peak=${audio.peakDb.toFixed(2)}dBFS rms=${audio.rmsDb.toFixed(2)}dBFS`);
 }
 
 if (onlyFilter) {

@@ -10,6 +10,12 @@ import { FourierExplainerShell } from "./components/FourierExplainerShell.tsx";
 import { GpuAudioSceneShell } from "./components/GpuAudioSceneShell.tsx";
 import { HitShell } from "./components/HitShell.tsx";
 import { PatateShell } from "./components/PatateShell.tsx";
+import {
+  RING_ESCAPE_NO_MUSIC_ID,
+  RING_ESCAPE_OWN_MUSIC_ID,
+  RingEscapeShell,
+} from "./ring-escape/RingEscapeShell.tsx";
+import { RING_FPS, TOTAL_FRAMES as RING_TOTAL_FRAMES } from "./ring-escape/sim.ts";
 import { getReelArenaTiming, ReelArenaShell } from "./components/ReelArenaShell.tsx";
 import { RepoShowcaseShell } from "./components/RepoShowcaseShell.tsx";
 import { SetPieceShell } from "./components/SetPieceShell.tsx";
@@ -50,6 +56,27 @@ export function Root() {
             defaultProps={{ slug: reel.spec.slug }}
           />
         ))}
+      </Folder>
+
+      <Folder name="Originals">
+        <Composition
+          id={RING_ESCAPE_OWN_MUSIC_ID}
+          component={RingEscapeShell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={RING_FPS}
+          durationInFrames={RING_TOTAL_FRAMES}
+          defaultProps={{ music: true }}
+        />
+        <Composition
+          id={RING_ESCAPE_NO_MUSIC_ID}
+          component={RingEscapeShell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={RING_FPS}
+          durationInFrames={RING_TOTAL_FRAMES}
+          defaultProps={{ music: false }}
+        />
       </Folder>
 
       <Folder name="Physics-Set-Pieces">
