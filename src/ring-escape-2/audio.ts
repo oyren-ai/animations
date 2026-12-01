@@ -7,6 +7,8 @@
  *   piece, from E-flat 4 to C 6), panned by x;
  * - a quiet glassy chime for escapes, E-flat 5 to G 6 only, rising and falling through the pentatonic
  *   inside a run and rate-limited there. No noise bursts, no shatter crash.
+ * The music-free version of the clip (RingEscapeNocturneNoMusic) keeps the taps and chimes exactly and
+ * drops the recording: see synthesizeRingEscape2Audio with `music` set to null.
  */
 import { encodeStereoPcm16WavBytes } from "../shared/wav.ts";
 import type { PcmStereo } from "./music.ts";
@@ -215,15 +217,22 @@ export function levelMusic(src: PcmStereo, n: number, o: LevelOptions = MUSIC_LE
 
 export type RingAudio = { wav: Uint8Array; peakDb: number; quietRmsDb: number; loudRmsDb: number; maxLimitDb: number };
 
+/**
+ * The mixed soundtrack as a 48 kHz stereo WAV. `music` is the recording; pass `null` for the music-free
+ * bed (RingEscapeNocturneNoMusic): the music gain is then zero all the way through, so the file carries
+ * only the bounce taps and the escape chimes, made by the same code at the same times and levels as in the
+ * full mix, for a song added later inside Instagram or TikTok. With no music every sample counts as quiet
+ * (`quietRmsDb` is then the level of the whole bed) and `loudRmsDb` has nothing to measure: -120 dB.
+ */
 export function synthesizeRingEscape2Audio(
   trace: RingTrace,
-  music: PcmStereo,
+  music: PcmStereo | null,
   sceneSeconds: number,
   level: LevelOptions = MUSIC_LEVEL,
 ): RingAudio {
-  if (music.sampleRate !== SR) throw new Error(`music must be ${SR} Hz (got ${music.sampleRate})`);
+  if (music && music.sampleRate !== SR) throw new Error(`music must be ${SR} Hz (got ${music.sampleRate})`);
   const n = Math.round((TOTAL_FRAMES / RING_FPS) * SR);
-  const mus = levelMusic(music, n, level);
+  const mus = music ? levelMusic(music, n, level) : null;
   const sfx = makeStereo(n);
   addEventSounds(sfx, trace, sceneSeconds);
   const times = trace.escapes.map((e) => e.t);
@@ -233,9 +242,9 @@ export function synthesizeRingEscape2Audio(
   let lSum = 0;
   let lN = 0;
   for (let i = 0; i < n; i++) {
-    const g = musicGainAt(times, i / SR);
-    out.left[i] = mus.left[i] * g + sfx.left[i];
-    out.right[i] = mus.right[i] * g + sfx.right[i];
+    const g = mus ? musicGainAt(times, i / SR) : 0;
+    out.left[i] = (mus ? mus.left[i] * g : 0) + sfx.left[i];
+    out.right[i] = (mus ? mus.right[i] * g : 0) + sfx.right[i];
     const e = 0.5 * (out.left[i] ** 2 + out.right[i] ** 2);
     if (g <= QUIET_GAIN + 1e-9) {
       qSum += e;

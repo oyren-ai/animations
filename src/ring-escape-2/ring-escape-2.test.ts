@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
 import {
+  addEventSounds,
   bounceMidi,
   chimeMidi,
   EASE_SECONDS,
@@ -9,6 +10,7 @@ import {
   MIX_CEILING_DB,
   musicGainAt,
   QUIET_GAIN,
+  SR,
   synthesizeRingEscape2Audio,
 } from "./audio.ts";
 import { MUSIC, MUSIC_EXCERPT_OPUS, readPcm16Wav } from "./music.ts";
@@ -232,6 +234,65 @@ test("the mix follows the rule on a test tone and stays under -1.5 dBFS", () => 
   const b = synthesizeRingEscape2Audio(trace, music, SCENE_SECONDS);
   // escapes lift the music by about 14 dB (20 % -> 100 %)
   assert.ok(b.loudRmsDb - b.quietRmsDb > 10, `${b.loudRmsDb} vs ${b.quietRmsDb}`);
+});
+
+test("no music: the bed keeps every bounce tap and escape chime and carries nothing else", () => {
+  const n = Math.round((TOTAL_FRAMES / RING_FPS) * SR);
+  // a loud tone stands in for the recording: it must be audible in the full mix and absent from the bed
+  const l = new Float32Array(n);
+  for (let i = 0; i < n; i++) l[i] = 0.3 * Math.sin((2 * Math.PI * 220 * i) / SR);
+  const tone = readPcm16Wav(encodeStereoPcm16WavBytes(l, l, SR));
+  const full = readPcm16Wav(synthesizeRingEscape2Audio(trace, tone, SCENE_SECONDS).wav);
+
+  const bedMix = synthesizeRingEscape2Audio(trace, null, SCENE_SECONDS);
+  assert.equal(bedMix.wav.length, 44 + n * 4, "same length and format as the full mix");
+  const bed = readPcm16Wav(bedMix.wav);
+  assert.equal(bed.sampleRate, SR);
+  assert.ok(bedMix.peakDb < MIX_CEILING_DB && bedMix.peakDb > -60, `peak ${bedMix.peakDb} dBFS`);
+  assert.equal(bedMix.maxLimitDb, 0, "the soft sounds never reach the limiter");
+
+  // exactly the taps and chimes as the mix makes them (to the 16-bit rounding), no gain, no music
+  const events = { left: new Float32Array(n), right: new Float32Array(n) };
+  addEventSounds(events, trace, SCENE_SECONDS);
+  let worst = 0;
+  for (let i = 0; i < n; i++) worst = Math.max(worst, Math.abs(bed.left[i] - events.left[i]), Math.abs(bed.right[i] - events.right[i]));
+  assert.ok(worst < 2 / 32768, `the bed differs from the event sounds by ${worst}`);
+
+  // ...and music gain zero is the same thing as a recording of silence
+  const silence = { left: new Float32Array(n), right: new Float32Array(n), sampleRate: SR };
+  assert.deepEqual(synthesizeRingEscape2Audio(trace, silence, SCENE_SECONDS).wav, bedMix.wav);
+
+  // the sounds really are there: every bounce and the first chime of every run lifts the signal at once
+  const peakAfter = (t: number, seconds: number) => {
+    const from = Math.round(t * SR);
+    let p = 0;
+    for (let i = from; i < from + Math.round(seconds * SR); i++) p = Math.max(p, Math.abs(bed.left[i]), Math.abs(bed.right[i]));
+    return p;
+  };
+  const bounces = trace.bounces.filter((b) => b.t < SCENE_SECONDS);
+  assert.ok(bounces.length > 0);
+  for (const b of bounces) assert.ok(peakAfter(b.t, 0.01) > 0.01, `bounce at ${b.t.toFixed(2)} s is silent`);
+  const runs = escapeRuns(trace.escapes);
+  assert.ok(runs.length > 1);
+  for (const r of runs) assert.ok(peakAfter(r.start, 0.01) > 0.01, `chime at ${r.start.toFixed(2)} s is silent`);
+
+  // nothing rings except after a bounce (0.35 s) or an escape (0.9 s); there the recording would be heard
+  const rings = new Uint8Array(n);
+  const mark = (t: number, seconds: number) => rings.fill(1, Math.round(t * SR), Math.min(n, Math.round((t + seconds) * SR) + 1));
+  for (const b of bounces) mark(b.t, 0.35);
+  for (const e of trace.escapes) mark(e.t, 0.9);
+  let quiet = 0;
+  let stray = 0;
+  let toneHeard = 0;
+  for (let i = 0; i < n; i++) {
+    if (rings[i]) continue;
+    quiet++;
+    if (bed.left[i] !== 0 || bed.right[i] !== 0) stray++;
+    if (Math.abs(full.left[i]) > 0.01) toneHeard++;
+  }
+  assert.ok(quiet > n / 4, "the clip has quiet stretches between its sounds");
+  assert.equal(stray, 0, `${stray} samples sound where no tap or chime rings`);
+  assert.ok(toneHeard > quiet / 2, "the full mix carries the recording where the bed is silent");
 });
 
 test("trace JSON round trip is exact", () => {
