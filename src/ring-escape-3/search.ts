@@ -80,6 +80,8 @@ export function fieldForLook(base: FieldParams, look: Pick<Look, "rings" | "spin
 export type FieldTiming = {
   /** the channel starts to open this long before the build starts (s) */
   openBefore: number;
+  /** but never more than this long before the resolution (s): a long build must not open it mid-clip */
+  maxLead: number;
   /** and is shut again this long after the resolution (s); its widest moment is halfway */
   closeAfter: number;
 };
@@ -89,7 +91,7 @@ export type FieldTiming = {
  * widest a few seconds before the resolution gives the most takes whose final burst breaks the last ring on
  * the final chord. A wider or earlier channel empties the field too early; a narrower one rarely empties it.
  */
-export const DEFAULT_TIMING: FieldTiming = { openBefore: 1.0, closeAfter: 7.0 };
+export const DEFAULT_TIMING: FieldTiming = { openBefore: 1.0, maxLead: 14.5, closeAfter: 7.0 };
 
 /**
  * Times the field to the music: the two gap wedges overlap (a channel through many rings) from shortly
@@ -97,7 +99,7 @@ export const DEFAULT_TIMING: FieldTiming = { openBefore: 1.0, closeAfter: 7.0 };
  * one ring at a time, through the gap it finds.
  */
 export function fieldForCues(base: FieldParams, cues: TakeCues, timing: FieldTiming = DEFAULT_TIMING): FieldParams {
-  const open = Math.max(0, cues.buildStart - timing.openBefore);
+  const open = Math.max(0, cues.buildStart - timing.openBefore, cues.resolution - timing.maxLead);
   const close = cues.resolution + timing.closeAfter;
   const halfWindow = Math.max(2, (close - open) / 2);
   return { ...base, alignT: (open + close) / 2, delta: base.gap / (2 * halfWindow) };

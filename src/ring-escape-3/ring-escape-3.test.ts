@@ -275,6 +275,13 @@ test("the field opens its channel for the build and is widest a few seconds befo
   const f = fieldForCues(V3_FIELD, CUES);
   assert.ok(f.alignT > CUES.buildStart && f.alignT < CUES.resolution + 7);
   assert.ok(f.delta > 0 && f.delta < V2_FIELD.delta);
+  // a long build does not open the channel mid-clip: at most 14.5 s before the final chord
+  const long = fieldForCues(V3_FIELD, { ...CUES, buildStart: 5 });
+  const open = long.alignT - V3_FIELD.gap / (2 * long.delta);
+  assert.ok(Math.abs(open - (CUES.resolution - 14.5)) < 1e-9, `opens at ${open}`);
+  // the nocturne's cues (build 14.07 s before its final chord) keep the field the search used
+  const noc = fieldForCues(V3_FIELD, { sceneSec: 43.795, buildStart: 25.0433, buildPeak: 30.782, resolution: 38.11 });
+  assert.ok(Math.abs(noc.alignT - (25.0433 - 1 + 38.11 + 7) / 2) < 1e-9);
 });
 
 test("captions: 'so close' only right after a real graze of the gap, the hook names the ring count, the end tells the truth", () => {
