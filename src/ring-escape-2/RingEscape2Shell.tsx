@@ -7,6 +7,13 @@ import { RING_FPS, SCENE_FRAMES, TRACE_FILE, traceFromJson, type RingTrace } fro
 
 export const RING_ESCAPE_2_ID = "RingEscapeNocturne";
 export const RING_ESCAPE_2_SLUG = "ring-escape-nocturne";
+/**
+ * The same clip with the music removed: identical picture, identical bounce taps and escape chimes, and no
+ * recording under them, so a song from the app's own library can be added on Instagram or TikTok. Only the
+ * soundtrack file differs (scripts/generate-assets.ts writes it; see synthesizeRingEscape2Audio).
+ */
+export const RING_ESCAPE_2_NO_MUSIC_ID = "RingEscapeNocturneNoMusic";
+export const RING_ESCAPE_2_NO_MUSIC_SLUG = "ring-escape-nocturne-no-music";
 
 const FONT_SPECS = ["700 40px", "700 60px", "800 118px"] as const;
 
@@ -51,9 +58,10 @@ function Stage({ trace }: { trace: RingTrace }) {
 /**
  * Ring escape, second version, at 30 fps: canvas stage, the mixed soundtrack (a public-domain recording of
  * Chopin's Nocturne Op. 9 No. 2 whose volume follows the escapes, plus soft bounce sounds), the Oyren brand
- * layer kept small, and the repository end card.
+ * layer kept small, and the repository end card. `audioSlug` names the soundtrack in public/generated/: the
+ * default is the full mix; RingEscapeNocturneNoMusic passes the music-free one and nothing else changes.
  */
-export function RingEscape2Shell() {
+export function RingEscape2Shell({ audioSlug = RING_ESCAPE_2_SLUG }: { audioSlug?: string }) {
   const { fps, durationInFrames } = useVideoConfig();
   if (fps !== RING_FPS) throw new Error(`RingEscape2 must render at ${RING_FPS} fps (got ${fps})`);
   const ready = useBundledFonts(FONT_SPECS, "Load bundled font for ring-escape-2");
@@ -63,7 +71,7 @@ export function RingEscape2Shell() {
       {ready && trace && (
         <>
           <Stage trace={trace} />
-          <Audio src={staticFile(`generated/${RING_ESCAPE_2_SLUG}.wav`)} volume={(f) => oyrenEndCardAudioVolume(f, fps, durationInFrames)} />
+          <Audio src={staticFile(`generated/${audioSlug}.wav`)} volume={(f) => oyrenEndCardAudioVolume(f, fps, durationInFrames)} />
           <OyrenBrandLayer topY={96} markHeight={30} footerY={1800} />
         </>
       )}

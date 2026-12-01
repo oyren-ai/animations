@@ -45,6 +45,7 @@ import {
   traceToJson,
   wrapAngle,
 } from "./sim.ts";
+import { RING_ESCAPE_2_ID, RING_ESCAPE_2_NO_MUSIC_ID, RING_ESCAPE_2_NO_MUSIC_SLUG, RING_ESCAPE_2_SLUG } from "./RingEscape2Shell.tsx";
 import { BIG_RUN_WINDOW, scoreTrace } from "../../scripts/ring-escape-2-search.ts";
 import { encodeStereoPcm16WavBytes } from "../shared/wav.ts";
 
@@ -293,6 +294,22 @@ test("no music: the bed keeps every bounce tap and escape chime and carries noth
   assert.ok(quiet > n / 4, "the clip has quiet stretches between its sounds");
   assert.equal(stray, 0, `${stray} samples sound where no tap or chime rings`);
   assert.ok(toneHeard > quiet / 2, "the full mix carries the recording where the bed is silent");
+});
+
+test("RingEscapeNocturneNoMusic is the same clip under its own id, with its own soundtrack file", () => {
+  assert.equal(RING_ESCAPE_2_ID, "RingEscapeNocturne");
+  assert.equal(RING_ESCAPE_2_NO_MUSIC_ID, "RingEscapeNocturneNoMusic");
+  assert.equal(RING_ESCAPE_2_NO_MUSIC_SLUG, `${RING_ESCAPE_2_SLUG}-no-music`);
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  // registered next to the original with the same frame size and length, differing only in the audio prop
+  const root = read("../Root.tsx");
+  assert.ok(root.includes("id={RING_ESCAPE_2_ID}") && root.includes("id={RING_ESCAPE_2_NO_MUSIC_ID}"));
+  assert.ok(root.includes("defaultProps={{ audioSlug: RING_ESCAPE_2_NO_MUSIC_SLUG }}"));
+  assert.equal(root.split("durationInFrames={RING2_TOTAL_FRAMES}").length - 1, 2);
+  // pnpm assets writes the file the shell asks for, from the same simulated run
+  const assets = read("../../scripts/generate-assets.ts");
+  assert.ok(assets.includes(`writeWav("${RING_ESCAPE_2_NO_MUSIC_SLUG}"`));
+  assert.ok(assets.includes(`id: "${RING_ESCAPE_2_NO_MUSIC_ID}"`));
 });
 
 test("trace JSON round trip is exact", () => {

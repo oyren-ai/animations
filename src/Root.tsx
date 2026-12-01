@@ -12,7 +12,12 @@ import { HitShell } from "./components/HitShell.tsx";
 import { PatateShell } from "./components/PatateShell.tsx";
 import { getReelArenaTiming, ReelArenaShell } from "./components/ReelArenaShell.tsx";
 import { RepoShowcaseShell } from "./components/RepoShowcaseShell.tsx";
-import { RING_ESCAPE_2_ID, RingEscape2Shell } from "./ring-escape-2/RingEscape2Shell.tsx";
+import {
+  RING_ESCAPE_2_ID,
+  RING_ESCAPE_2_NO_MUSIC_ID,
+  RING_ESCAPE_2_NO_MUSIC_SLUG,
+  RingEscape2Shell,
+} from "./ring-escape-2/RingEscape2Shell.tsx";
 import { RING_FPS as RING2_FPS, TOTAL_FRAMES as RING2_TOTAL_FRAMES } from "./ring-escape-2/sim.ts";
 import { SetPieceShell } from "./components/SetPieceShell.tsx";
 import { SwarmShell } from "./components/SwarmShell.tsx";
@@ -62,6 +67,15 @@ export function Root() {
           height={VIDEO.height}
           fps={RING2_FPS}
           durationInFrames={RING2_TOTAL_FRAMES}
+        />
+        <Composition
+          id={RING_ESCAPE_2_NO_MUSIC_ID}
+          component={RingEscape2Shell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={RING2_FPS}
+          durationInFrames={RING2_TOTAL_FRAMES}
+          defaultProps={{ audioSlug: RING_ESCAPE_2_NO_MUSIC_SLUG }}
         />
       </Folder>
 
