@@ -154,7 +154,8 @@ function percentile(values: number[], q: number): number {
 
 /** Level jump of an attack: the loudest hop in the 0.3 s after it against the energy mean of the 0.3 s before. */
 export function attackRise(f: Features, t: number): { riseDb: number; levelDb: number } {
-  const before = meanDb(f.rmsDb, hopAt(f, t - 0.35), hopAt(f, t - 0.05) + 1);
+  // after digital silence the jump is counted from -70 dBFS, not from the -120 dB floor
+  const before = Math.max(-70, meanDb(f.rmsDb, hopAt(f, t - 0.35), hopAt(f, t - 0.05) + 1));
   let after = DB_FLOOR;
   for (let h = hopAt(f, t); h <= hopAt(f, t + 0.3); h++) after = Math.max(after, f.rmsDb[h]);
   return { riseDb: after - before, levelDb: after };
@@ -468,7 +469,7 @@ export function cueSheetText(c: CueSheet, header: string[] = []): string {
     `- Quiet passages (15 dB or more under the loud level, 1.5 s or longer): ${
       c.quietPassages.length ? c.quietPassages.map((q) => `${formatTime(q.start)}-${formatTime(q.end)}`).join(", ") : "none"
     }`,
-    `- Lively passages in the clip (loud and fast): ${c.lively.length ? c.lively.map((q) => `${(q.start - S).toFixed(1)}-${(q.end - S).toFixed(1)} s`).join(", ") : "none"}`,
+    `- Lively passages in the clip (loud and fast): ${c.lively.length ? c.lively.map((q) => `${Math.max(0, q.start - S).toFixed(1)}-${(q.end - S).toFixed(1)} s`).join(", ") : "none"}`,
     `- Beats: ${c.beats.length} at about ${c.bpm.toFixed(0)} per minute; strong onsets: ${c.strongOnsets.length}`,
   ];
   if (c.noiseAfter !== null) lines.push(`- Noise after the music from ${formatTime(c.noiseAfter)} (left out)`);

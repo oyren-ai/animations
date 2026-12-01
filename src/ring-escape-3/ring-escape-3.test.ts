@@ -12,6 +12,7 @@ import { findLook, hookText, LOOKS } from "./looks.ts";
 import { ATTACK_SECONDS, envelopeTiming, loudnessOf, musicGain, pentaBase, pentaMidiIn, SR } from "./mix.ts";
 import { cameraZoom, hudState, storyOf, SO_CLOSE_SECONDS, VIEW_RADIUS } from "./paint.ts";
 import { monoOf, readWav, slicePcm } from "./pcm.ts";
+import { decodePng, encodePng } from "./png.ts";
 import { DEFAULT_TUNING, findPreset, licenceGate, PRESET_KEYS, PRESETS, presetForFile, presetProblems, SERIES_PRESETS } from "./presets.ts";
 import { DEFAULT_RULES, escapeMoments, fieldForCues, nearestGap, scoreTake, V3_FIELD, type TakeCues } from "./search.ts";
 import { runsOf, simulateField, traceFromJson, traceToJson, V2_FIELD, type Bounce, type Escape, type RingTrace } from "./sim.ts";
@@ -380,6 +381,17 @@ test("command: options, times, a music folder with one file, scene cues and the 
   // 16-bit WAV round trip of the fixture (what the command decodes into)
   const wav = readWav(encodeStereoPcm16WavBytes(x.left, x.right, SR));
   assert.equal(wav.left.length, x.left.length);
+});
+
+test("PNG: a frame written by the encoder reads back pixel for pixel (the contact sheet path)", () => {
+  const width = 37;
+  const height = 21;
+  const data = Buffer.alloc(width * height * 3);
+  for (let i = 0; i < data.length; i++) data[i] = (i * 37 + (i >> 5)) & 255;
+  const back = decodePng(encodePng({ width, height, data }));
+  assert.equal(back.width, width);
+  assert.equal(back.height, height);
+  assert.ok(back.data.equals(data));
 });
 
 test("RingEscape3 is registered with its length taken from the render command's props", () => {

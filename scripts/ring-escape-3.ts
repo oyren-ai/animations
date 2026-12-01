@@ -28,6 +28,7 @@ import { cueSheetText, detectCues, formatTime, type CueSheet } from "../src/ring
 import { findLook, type Look } from "../src/ring-escape-3/looks.ts";
 import { envelopeTiming, loudnessOf, mixSoundtrack, pentaBase, SR, type MixResult } from "../src/ring-escape-3/mix.ts";
 import { monoOf, readWav, slicePcm, type Pcm } from "../src/ring-escape-3/pcm.ts";
+import { decodePng, encodePng } from "../src/ring-escape-3/png.ts";
 import { findPreset, licenceGate, presetForFile, presetProblems, tuningOf, type Preset } from "../src/ring-escape-3/presets.ts";
 import { END_CARD_SECONDS, RING_FPS, type RingEscape3Props } from "../src/ring-escape-3/RingEscape3Shell.tsx";
 import {
@@ -273,7 +274,7 @@ function drawLabel(buf: Buffer, w: number, x0: number, y0: number, label: string
   });
 }
 
-function contactSheet(video: string, times: number[], out: string, work: string): void {
+export function contactSheet(video: string, times: number[], out: string, work: string): void {
   const tw = 360;
   const th = 640;
   const cols = 6;
@@ -283,19 +284,21 @@ function contactSheet(video: string, times: number[], out: string, work: string)
   const H = rows * th + (rows + 1) * gut;
   const sheet = Buffer.alloc(W * H * 3, 24);
   times.slice(0, cols * rows).forEach((t, k) => {
-    const raw = join(work, `sheet-${k}.rgb`);
-    ffmpeg(["-v", "error", "-y", "-ss", t.toFixed(3), "-i", video, "-frames:v", "1", "-vf", `scale=${tw}:${th}:flags=lanczos`, "-f", "rawvideo", "-pix_fmt", "rgb24", raw]);
-    const px = readFileSync(raw);
-    rmSync(raw, { force: true });
+    // the bundled ffmpeg has no raw-video output and no tiling filter: frames come out as PNG
+    const png = join(work, `sheet-${k}.png`);
+    ffmpeg(["-v", "error", "-y", "-ss", t.toFixed(3), "-i", video, "-frames:v", "1", "-vf", `scale=${tw}:${th}:flags=lanczos`, "-pix_fmt", "rgb24", "-c:v", "png", png]);
+    const img = decodePng(readFileSync(png));
+    rmSync(png, { force: true });
+    if (img.width !== tw || img.height !== th) throw new Fail(`contact sheet frame is ${img.width}x${img.height}, not ${tw}x${th}`);
     const x0 = gut + (k % cols) * (tw + gut);
     const y0 = gut + Math.floor(k / cols) * (th + gut);
-    for (let y = 0; y < th; y++) px.copy(sheet, ((y0 + y) * W + x0) * 3, y * tw * 3, (y + 1) * tw * 3);
-    drawLabel(sheet, W, x0 + 8, y0 + 8, `${t.toFixed(2)} s`);
+    for (let y = 0; y < th; y++) img.data.copy(sheet, ((y0 + y) * W + x0) * 3, y * tw * 3, (y + 1) * tw * 3);
+    drawLabel(sheet, W, x0 + 8, y0 + th - 8 - 27, `${t.toFixed(2)} s`);
   });
-  const raw = join(work, "sheet.rgb");
-  writeFileSync(raw, sheet);
-  ffmpeg(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-i", raw, "-frames:v", "1", "-q:v", "3", out]);
-  rmSync(raw, { force: true });
+  const png = join(work, "sheet.png");
+  writeFileSync(png, encodePng({ width: W, height: H, data: sheet }));
+  ffmpeg(["-v", "error", "-y", "-i", png, "-frames:v", "1", "-q:v", "3", out]);
+  rmSync(png, { force: true });
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -377,7 +380,7 @@ export function timingReport(o: {
     "Run windows against the music sections (escapes no more than " + rules.runGap.toFixed(1) + " s apart):",
     ...runs.map((r) => `  ${r.start.toFixed(2)}-${r.end.toFixed(2)} s: ${r.count.toLocaleString("en-US")} ring${r.count === 1 ? "" : "s"} (${section(r.start, r.end)})`),
     `  music sections: build ${take.buildStart.toFixed(2)}-${take.buildPeak.toFixed(2)} s; final chord ${take.resolution.toFixed(2)} s; loud and fast ${
-      (take.lively ?? []).map((l) => `${l.start.toFixed(1)}-${l.end.toFixed(1)}`).join(", ") || "none"
+      (take.lively ?? []).map((l) => `${Math.max(0, l.start).toFixed(1)}-${l.end.toFixed(1)}`).join(", ") || "none"
     }`,
     "",
     `Envelope (measured on the gain applied to the music): full within ${et.riseMs.toFixed(1)} ms of every escape; back to ${(o.env.quietGain * 100).toFixed(0)} % ${et.easeMs.toFixed(0)} ms after an isolated escape`,
