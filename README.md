@@ -173,6 +173,12 @@ Every composition renders at `1080 × 1920` and `60 fps` with deterministic loca
 
 Fifteen deterministic MIDI scenes in `src/midi/compositions.tsx` (`MidiBumblebee`, `MidiCanonVoices`, `MidiFurEliseMusicBox`, `MidiMughamNocturne`, `MidiBakuNights`, `MidiArshinMalAlan`, `MidiMinuetMarimba`, `MidiOdeToJoyCarillon`, `MidiToccataOrgan`, `MidiToccataOpeningOrgan`, `MidiSugarPlumKalimba`, `MidiTurkishMarchHarpsichord`, `MidiSpringHarp`, `MidiEntertainerPiano`, `MidiPreludeVibraphone`) plus three music-driven machines (`MusicCarpetLoom`, `MusicFireworkKing`, `MusicRopeHarp`). See [`midi/README.md`](midi/README.md) for public-domain score provenance and arrangements.
 
+### Originals (`Originals`, 30 fps)
+
+| Composition ID | What happens | Good first remix |
+| --- | --- | --- |
+| `RingEscapeNocturne` | *Can it escape all 3,000?* A glowing ball bounces inside 3,000 thin turning rings, each with one gap, and breaks a ring every time it slips through one. Real physics with a searched seed: the biggest run (543 rings in 1.8 s) lands on the climax of Chopin's Nocturne Op. 9 No. 2 (a public-domain recording), whose volume rises from 20 % to full at every escape. | Change the gap speeds, `GAP` or `RING_SEED` in `src/ring-escape-2/sim.ts` and re-run `scripts/ring-escape-2-search.ts`. |
+
 ### Swarm Contests, Comebacks, GPU Shaders, Patate, Fourier Maps & Foundations
 
 - **`Swarm-Contests` (12)**: `SwarmRpsClassic`, `SwarmFiveRivals`, `SwarmElements`, `SwarmChess`, `SwarmWeapons`, `SwarmCosmos`, `SwarmVault`, `SwarmOcean`, `SwarmCircuits`, `SwarmMeadow`, `SwarmStudio`, `SwarmOrchard` (`src/swarm/themes.ts`).
@@ -230,4 +236,4 @@ Always render and visually inspect frames (`pnpm still <Id> out/check.jpg --fram
 
 ## License
 
-The source in this repository is [MIT licensed](LICENSE), copyright 2026 Oyren. Dependencies retain their own licenses, including [Remotion's licensing terms](https://www.remotion.dev/license) and the MIT-licensed [KaTeX](https://katex.org) used to typeset `MapOfIndia` formulas.
+The source in this repository is [MIT licensed](LICENSE), copyright 2026 Oyren. Dependencies retain their own licenses, including [Remotion's licensing terms](https://www.remotion.dev/license) and the MIT-licensed [KaTeX](https://katex.org) used to typeset `MapOfIndia` formulas. The music excerpt in `public/audio/ring-escape-2/` is a public-domain recording (Frank Lévy for Musopen, via Wikimedia Commons); its source and licence are in [`LICENCE.md`](public/audio/ring-escape-2/LICENCE.md) beside it.
