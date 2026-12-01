@@ -179,6 +179,22 @@ Fifteen deterministic MIDI scenes in `src/midi/compositions.tsx` (`MidiBumblebee
 | --- | --- | --- |
 | `RingEscapeNocturne` | *Can it escape all 3,000?* A glowing ball bounces inside 3,000 thin turning rings, each with one gap, and breaks a ring every time it slips through one. Real physics with a searched seed: the biggest run (543 rings in 1.8 s) lands on the climax of Chopin's Nocturne Op. 9 No. 2 (a public-domain recording), whose volume rises from 20 % to full at every escape. | Change the gap speeds, `GAP` or `RING_SEED` in `src/ring-escape-2/sim.ts` and re-run `scripts/ring-escape-2-search.ts`. |
 | `RingEscapeNocturneNoMusic` | The same clip, picture and timing unchanged, with the recording removed: only the soft bounce taps and escape chimes remain, so a song from Instagram's or TikTok's own library can be added on top. | Add a song of your own in the app and start it so its loudest part lands on the biggest run (27.9 s to 29.7 s into the clip). |
+| `RingEscape3` | The ring escape, version 3, built from **any local recording** by one command: one continuous take whose longest run of escapes comes last and breaks its final ring on the attack of the piece's final chord (within one frame), then holds while the chord rings. Cues (the final chord, the build, beats, the excerpt) come from the audio; the seed comes from a search; the music plays at 20 % inside the rings and full at every escape. | `pnpm ring-escape:render --music <file> --preset <name>` (see below); add a track as one entry in `src/ring-escape-3/presets.ts`. |
+
+#### The ring escape command (`RingEscape3`)
+
+```
+pnpm ring-escape:render --music <file or folder with one audio file> [--preset <name>] [--licence <file>] \
+  [--out <dir>] [--private-dir <dir>] [--seed <n>] [--preview-width 720] [--preview-max-mb <MB>] [--until <m:ss.s>]
+```
+
+It writes `<name>-cues.txt/.json` (every edit point in track and clip time), searches seeds, mixes, renders, and writes
+`<name>.mp4`, `<name>-upload.mp4` (under 40 MB), `<name>-<width>p.mp4`, `<name>-sheet.jpg`, `<name>-cover.jpg`,
+`<name>-credit.txt` and `<name>-timing.txt` (beat hit rate, final escape against the final chord in ms, run windows,
+envelope timing, loudness and the measured A/V lag). It fails loudly when the ending rule or the sync check misses.
+Presets (`src/ring-escape-3/presets.ts`) hold labels, credit lines, the look and the licence rule, never audio or
+times. A recording that is not pinned as public domain needs `--licence <file>`; without it only a private preview
+goes to `--private-dir`. The recordings are never committed: pass them at render time.
 
 ### Swarm Contests, Comebacks, GPU Shaders, Patate, Fourier Maps & Foundations
 
@@ -237,4 +253,4 @@ Always render and visually inspect frames (`pnpm still <Id> out/check.jpg --fram
 
 ## License
 
-The source in this repository is [MIT licensed](LICENSE), copyright 2026 Oyren. Dependencies retain their own licenses, including [Remotion's licensing terms](https://www.remotion.dev/license) and the MIT-licensed [KaTeX](https://katex.org) used to typeset `MapOfIndia` formulas. The music excerpt in `public/audio/ring-escape-2/` is a public-domain recording (Frank Lévy for Musopen, via Wikimedia Commons); its source and licence are in [`LICENCE.md`](public/audio/ring-escape-2/LICENCE.md) beside it.
+The source in this repository is [MIT licensed](LICENSE), copyright 2026 Oyren. Dependencies retain their own licenses, including [Remotion's licensing terms](https://www.remotion.dev/license) and the MIT-licensed [KaTeX](https://katex.org) used to typeset `MapOfIndia` formulas. The music excerpt in `public/audio/ring-escape-2/` is a public-domain recording (Frank Lévy for Musopen, via Wikimedia Commons); its source and licence are in [`LICENCE.md`](public/audio/ring-escape-2/LICENCE.md) beside it. Licence notes for the recordings the `RingEscape3` presets pin are in [`docs/music-licences/`](docs/music-licences/).
