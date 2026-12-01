@@ -12,6 +12,8 @@ import { HitShell } from "./components/HitShell.tsx";
 import { PatateShell } from "./components/PatateShell.tsx";
 import { getReelArenaTiming, ReelArenaShell } from "./components/ReelArenaShell.tsx";
 import { RepoShowcaseShell } from "./components/RepoShowcaseShell.tsx";
+import { RING_ESCAPE_2_ID, RingEscape2Shell } from "./ring-escape-2/RingEscape2Shell.tsx";
+import { RING_FPS as RING2_FPS, TOTAL_FRAMES as RING2_TOTAL_FRAMES } from "./ring-escape-2/sim.ts";
 import { SetPieceShell } from "./components/SetPieceShell.tsx";
 import { SwarmShell } from "./components/SwarmShell.tsx";
 import { EXPLAINER_FRAMES, EXPLAINER_SLUG } from "./country-maps/explainer.ts";
@@ -50,6 +52,17 @@ export function Root() {
             defaultProps={{ slug: reel.spec.slug }}
           />
         ))}
+      </Folder>
+
+      <Folder name="Originals">
+        <Composition
+          id={RING_ESCAPE_2_ID}
+          component={RingEscape2Shell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={RING2_FPS}
+          durationInFrames={RING2_TOTAL_FRAMES}
+        />
       </Folder>
 
       <Folder name="Physics-Set-Pieces">
