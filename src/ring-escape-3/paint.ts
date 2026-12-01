@@ -66,7 +66,41 @@ export type Story = {
   liningUp: Uint8Array;
   /** per scene frame: 1 when "so close" is on screen */
   soClose: Uint8Array;
+  /** per scene frame: how far the camera has pulled back (1 = version 2's fixed view), see cameraZoom */
+  zoom: Float32Array;
 };
+
+/** The camera keeps the innermost ring and the ball within this radius (px) of the field centre on screen. */
+export const VIEW_RADIUS = 470;
+
+/**
+ * A big run carries the ball (and the innermost ring after it) far outward; the camera pulls back so both stay
+ * in view, quickly when they move out (looking 0.2 s ahead) and slowly when they come back or the field is
+ * empty. A pure function of the trace: every frame of every render gets the same view.
+ */
+export function cameraZoom(trace: RingTrace, sceneFrames: number): Float32Array {
+  const n = Math.min(sceneFrames, trace.inner.length - 1) + 1;
+  const raw = new Float32Array(n);
+  for (let f = 0; f < n; f++) {
+    const k = trace.inner[f];
+    if (k >= trace.params.nRings) {
+      raw[f] = 1;
+      continue;
+    }
+    const need = Math.max(ringR(trace, k, trace.coll[f]), Math.hypot(trace.bx[f], trace.by[f])) + 40;
+    raw[f] = Math.max(1, need / VIEW_RADIUS);
+  }
+  const zoom = new Float32Array(sceneFrames + 1).fill(1);
+  let z = 1;
+  for (let f = 0; f < n; f++) {
+    let target = raw[f];
+    for (let g = f + 1; g < Math.min(n, f + 7); g++) target = Math.max(target, raw[g]);
+    z += (target - z) * (target > z ? 0.45 : 0.07);
+    zoom[f] = z;
+  }
+  for (let f = n; f <= sceneFrames; f++) zoom[f] = z;
+  return zoom;
+}
 
 /** "the gaps are lining up" shows only when the innermost two gaps overlap this much (fraction of the gap)... */
 export const LINING_UP_FRACTION = 0.8;
@@ -102,6 +136,7 @@ export function storyOf(trace: RingTrace, sceneFrames: number, fps = trace.param
     emptied: escapes.length >= trace.params.nRings,
     liningUp: new Uint8Array(sceneFrames + 1),
     soClose: new Uint8Array(sceneFrames + 1),
+    zoom: cameraZoom(trace, sceneFrames),
   };
   const frames = Math.min(sceneFrames, trace.inner.length - 1);
   const endCaptionFrom = endCaptionStart(trace, story);
@@ -225,21 +260,23 @@ export function hudState(trace: RingTrace, story: Story, frame: number): HudStat
 
 // ---------------------------------------------------------------------------------------------------
 
-function drawRings(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, inner: number, c: number, t: number): void {
+function drawRings(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, inner: number, c: number, t: number, z: number): void {
   const { gap, nRings } = trace.params;
   const half = gap / 2;
   if (inner >= nRings) return;
-  const grad = ctx.createRadialGradient(CX, CY, ringR(trace, inner, c), CX, CY, MAX_R);
+  const maxR = MAX_R * z;
+  const grad = ctx.createRadialGradient(CX, CY, ringR(trace, inner, c), CX, CY, Math.max(maxR, ringR(trace, inner, c) + 1));
   grad.addColorStop(0, `rgba(${pal.ring},1)`);
   grad.addColorStop(0.3, `rgba(${pal.ring},0.9)`);
   grad.addColorStop(1, `rgba(${pal.ring},0.62)`);
   ctx.save();
   ctx.strokeStyle = grad;
-  ctx.lineWidth = 1.5;
+  // when the camera pulls back the rings stay thin, but not invisible
+  ctx.lineWidth = 1.5 * Math.sqrt(z);
   ctx.beginPath();
   for (let j = inner + 1; j < nRings; j++) {
     const R = ringR(trace, j, c);
-    if (R > MAX_R) break;
+    if (R > maxR) break;
     const a0 = gapAngleOf(trace, j, t) + half;
     ctx.moveTo(CX + R * Math.cos(a0), CY + R * Math.sin(a0));
     ctx.arc(CX, CY, R, a0, a0 + TAU - gap);
@@ -248,7 +285,7 @@ function drawRings(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette
   ctx.restore();
 }
 
-function drawInnerRing(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, inner: number, c: number, t: number, flash: number): void {
+function drawInnerRing(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, inner: number, c: number, t: number, flash: number, z: number): void {
   const { gap, nRings } = trace.params;
   if (inner >= nRings) return;
   const R = ringR(trace, inner, c);
@@ -256,7 +293,7 @@ function drawInnerRing(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Pal
   const a1 = a0 + TAU - gap;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  const spill = ctx.createRadialGradient(CX, CY, R - 26, CX, CY, R + 90);
+  const spill = ctx.createRadialGradient(CX, CY, Math.max(0, R - 26 * z), CX, CY, R + 90 * z);
   const s0 = 0.16 + 0.14 * flash;
   spill.addColorStop(0, `rgba(${pal.glow},0)`);
   spill.addColorStop(0.2, `rgba(${pal.glow},${(s0 * 0.9).toFixed(3)})`);
@@ -266,26 +303,26 @@ function drawInnerRing(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Pal
   ctx.fillStyle = spill;
   ctx.beginPath();
   ctx.moveTo(CX, CY);
-  ctx.arc(CX, CY, R + 90, a0 - 0.06, a1 + 0.06);
+  ctx.arc(CX, CY, R + 90 * z, a0 - 0.06, a1 + 0.06);
   ctx.closePath();
   ctx.fill();
   ctx.lineCap = "round";
   ctx.shadowColor = `rgba(${pal.glow},0.95)`;
   ctx.shadowBlur = 40 + 20 * flash;
   ctx.strokeStyle = `rgba(${pal.glow},${(0.3 + 0.2 * flash).toFixed(3)})`;
-  ctx.lineWidth = 14;
+  ctx.lineWidth = 14 * z;
   ctx.beginPath();
-  ctx.arc(CX, CY, R + 2, a0, a1);
+  ctx.arc(CX, CY, R + 2 * z, a0, a1);
   ctx.stroke();
   ctx.shadowBlur = 12;
   ctx.strokeStyle = `rgba(${pal.glow},${(0.35 + 0.2 * flash).toFixed(3)})`;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 4 * z;
   ctx.beginPath();
   ctx.arc(CX, CY, R, a0, a1);
   ctx.stroke();
   ctx.shadowBlur = 0;
   ctx.strokeStyle = `rgba(${pal.ring},0.95)`;
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2.2 * z;
   ctx.beginPath();
   ctx.arc(CX, CY, R, a0, a1);
   ctx.stroke();
@@ -293,7 +330,7 @@ function drawInnerRing(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Pal
 }
 
 /** Fine light dust just inside the glowing ring (turns with it, twinkles). */
-function drawDust(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, inner: number, c: number, t: number): void {
+function drawDust(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, inner: number, c: number, t: number, z: number): void {
   const { gap, nRings } = trace.params;
   if (inner >= nRings) return;
   const R = ringR(trace, inner, c);
@@ -307,8 +344,8 @@ function drawDust(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette,
     const a = g + gap / 2 + u * (TAU - gap) + 0.05 * Math.sin(t * (0.6 + hash01(i, 13)) + i);
     const tw = 0.5 + 0.5 * Math.sin(t * (1.5 + 2.5 * hash01(i, 14)) + 6.28 * hash01(i, 15));
     ctx.globalAlpha = (0.12 + 0.5 * tw) * (1 - depth / 52);
-    const rr = R - depth;
-    const s = 0.8 + 1.0 * hash01(i, 16);
+    const rr = R - depth * z;
+    const s = (0.8 + 1.0 * hash01(i, 16)) * z;
     ctx.fillRect(CX + rr * Math.cos(a) - s / 2, CY + rr * Math.sin(a) - s / 2, s, s);
   }
   ctx.restore();
@@ -327,7 +364,7 @@ export function streaksPerRing(live: number): number {
   return Math.max(3, Math.min(STREAKS_PER_RING_MAX, Math.round(STREAK_BUDGET / live)));
 }
 
-function drawShatters(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, t: number, rInner: number): void {
+function drawShatters(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, t: number, rInner: number, z: number): void {
   const { gap } = trace.params;
   const i0 = lowerBound(trace.escapes, t - SHATTER_LIFE);
   const i1 = lowerBound(trace.escapes, t + 1e-9);
@@ -355,7 +392,7 @@ function drawShatters(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Pale
       const len = Math.min(head - e.r, 0.13 * speed * (0.6 + life));
       if (len < 2) continue;
       const tail = head - len;
-      if (tail > MAX_R) continue;
+      if (tail > MAX_R * z) continue;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
       for (let k = 0; k < SEGMENTS; k++) {
@@ -368,13 +405,13 @@ function drawShatters(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Pale
   }
   ctx.save();
   ctx.beginPath();
-  ctx.arc(CX, CY, MAX_R + 40, 0, TAU);
+  ctx.arc(CX, CY, (MAX_R + 40) * z, 0, TAU);
   ctx.arc(CX, CY, rInner, 0, TAU, true);
   ctx.clip();
   ctx.globalCompositeOperation = "lighter";
   ctx.lineCap = "butt";
   ctx.strokeStyle = `rgba(${pal.ring},0.42)`;
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.4 * z;
   ctx.stroke(ripple);
   const density = Math.min(1, Math.sqrt(150 / Math.max(1, per * n)));
   for (let b = 0; b < AGE_BUCKETS; b++) {
@@ -382,10 +419,10 @@ function drawShatters(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Pale
     for (let k = 0; k < SEGMENTS; k++) {
       const a = 0.9 * fade * SEGMENT_ALPHA[k] * (0.55 + 0.45 * density);
       ctx.strokeStyle = `rgba(${pal.glow},${(0.16 * a).toFixed(4)})`;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4 * z;
       ctx.stroke(paths[b][k]);
       ctx.strokeStyle = `rgba(${pal.ring},${a.toFixed(4)})`;
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 1.1 * z;
       ctx.stroke(paths[b][k]);
     }
   }
@@ -398,7 +435,7 @@ export const SPARKLES_PER_ESCAPE = 5;
 /** At most this many escapes sparkle at once (in a big run the newest ones). */
 export const SPARKLE_ESCAPES_MAX = 60;
 
-function drawSparkles(ctx: CanvasRenderingContext2D, trace: RingTrace, t: number): void {
+function drawSparkles(ctx: CanvasRenderingContext2D, trace: RingTrace, t: number, z: number): void {
   const i0 = lowerBound(trace.escapes, t - SPARKLE_LIFE);
   const i1 = lowerBound(trace.escapes, t + 1e-9);
   if (i1 <= i0) return;
@@ -411,20 +448,20 @@ function drawSparkles(ctx: CanvasRenderingContext2D, trace: RingTrace, t: number
     const life = age / SPARKLE_LIFE;
     for (let s = 0; s < SPARKLES_PER_ESCAPE; s++) {
       const a = e.angle + (hash01(e.ring, 40 + s) - 0.5) * 1.6;
-      const d = 8 + 70 * hash01(e.ring, 50 + s) * (0.3 + life);
+      const d = (8 + 70 * hash01(e.ring, 50 + s) * (0.3 + life)) * z;
       const x = CX + (e.r + d) * Math.cos(a);
       const y = CY + (e.r + d) * Math.sin(a);
       const tw = 0.6 + 0.4 * Math.sin(40 * age + 6.28 * hash01(e.ring, 60 + s));
       ctx.globalAlpha = Math.max(0, (1 - life) * tw);
-      const r = 1.2 + 1.3 * hash01(e.ring, 70 + s);
-      ctx.fillRect(x - r, y - 0.35, 2 * r, 0.7);
-      ctx.fillRect(x - 0.35, y - r, 0.7, 2 * r);
+      const r = (1.2 + 1.3 * hash01(e.ring, 70 + s)) * z;
+      ctx.fillRect(x - r, y - 0.35 * z, 2 * r, 0.7 * z);
+      ctx.fillRect(x - 0.35 * z, y - r, 0.7 * z, 2 * r);
     }
   }
   ctx.restore();
 }
 
-function drawBounceGlints(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, t: number): void {
+function drawBounceGlints(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, t: number, z: number): void {
   const { ballR } = trace.params;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -438,7 +475,7 @@ function drawBounceGlints(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: 
     const px = CX + (b.x / r) * R;
     const py = CY + (b.y / r) * R;
     const k = 1 - age / 0.35;
-    const rad = 14 + 26 * (1 - k);
+    const rad = (14 + 26 * (1 - k)) * z;
     const grd = ctx.createRadialGradient(px, py, 0, px, py, rad);
     grd.addColorStop(0, `rgba(${pal.glow},${(0.55 * k * k).toFixed(3)})`);
     grd.addColorStop(1, `rgba(${pal.glow},0)`);
@@ -450,8 +487,9 @@ function drawBounceGlints(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: 
   ctx.restore();
 }
 
-function drawBall(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, frame: number): void {
-  const { ballR } = trace.params;
+function drawBall(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, frame: number, z: number): void {
+  // drawn at the same size on screen however far the camera has pulled back
+  const ballR = trace.params.ballR * z;
   const sx = (f: number) => CX + trace.bx[f];
   const sy = (f: number) => CY + trace.by[f];
   ctx.save();
@@ -470,7 +508,7 @@ function drawBall(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette,
   }
   const x = sx(frame);
   const y = sy(frame);
-  const glowR = 46;
+  const glowR = 46 * z;
   const grd = ctx.createRadialGradient(x, y, 0, x, y, glowR);
   grd.addColorStop(0, `rgba(${pal.ball},0.55)`);
   grd.addColorStop(0.18, `rgba(${pal.ball},0.3)`);
@@ -538,12 +576,17 @@ export function paintRingEscape3(ctx: CanvasRenderingContext2D, trace: RingTrace
 
   const hud = hudState(trace, story, f);
   const flash = Math.max(0, 1 - hud.lastEscapeAge / 0.5);
-  drawRings(ctx, trace, pal, inner, c, t);
-  drawShatters(ctx, trace, pal, t, inner < trace.params.nRings ? ringR(trace, inner, c) : 0);
-  if (pal.sparkles) drawSparkles(ctx, trace, t);
-  drawDust(ctx, trace, pal, inner, c, t);
-  drawInnerRing(ctx, trace, pal, inner, c, t, flash);
-  drawBounceGlints(ctx, trace, pal, t);
+  const z = story.zoom[Math.min(f, story.zoom.length - 1)] || 1;
+  // the field is drawn through the camera (scaled about the field centre); the words are not
+  const camera = () => ctx.setTransform(1 / z, 0, 0, 1 / z, CX - CX / z, CY - CY / z);
+  camera();
+  drawRings(ctx, trace, pal, inner, c, t, z);
+  drawShatters(ctx, trace, pal, t, inner < trace.params.nRings ? ringR(trace, inner, c) : 0, z);
+  if (pal.sparkles) drawSparkles(ctx, trace, t, z);
+  drawDust(ctx, trace, pal, inner, c, t, z);
+  drawInnerRing(ctx, trace, pal, inner, c, t, flash, z);
+  drawBounceGlints(ctx, trace, pal, t, z);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
 
   const pulse = 1 + 0.05 * Math.max(0, 1 - hud.lastEscapeAge / 0.2);
   ctx.save();
@@ -552,7 +595,9 @@ export function paintRingEscape3(ctx: CanvasRenderingContext2D, trace: RingTrace
   text(ctx, hud.counter, 0, 0, 800, "#ffffff", 0.96);
   ctx.restore();
 
-  drawBall(ctx, trace, pal, f);
+  camera();
+  drawBall(ctx, trace, pal, f, z);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawFades(ctx);
   text(ctx, hud.hook, CX, 232, 700, "#ffffff");
   if (o.standIn) text(ctx, { text: o.standIn, size: 32 }, CX, 300, 700, "rgba(255,120,120,0.95)");

@@ -10,7 +10,7 @@ import { chromaOf, extractFeatures, trackBeats } from "./features.ts";
 import { makeFixture } from "./fixture.ts";
 import { findLook, hookText, LOOKS } from "./looks.ts";
 import { ATTACK_SECONDS, envelopeTiming, loudnessOf, musicGain, pentaBase, pentaMidiIn, SR } from "./mix.ts";
-import { hudState, storyOf, SO_CLOSE_SECONDS } from "./paint.ts";
+import { cameraZoom, hudState, storyOf, SO_CLOSE_SECONDS, VIEW_RADIUS } from "./paint.ts";
 import { monoOf, readWav, slicePcm } from "./pcm.ts";
 import { DEFAULT_TUNING, findPreset, licenceGate, PRESET_KEYS, PRESETS, presetForFile, presetProblems, SERIES_PRESETS } from "./presets.ts";
 import { DEFAULT_RULES, escapeMoments, fieldForCues, nearestGap, scoreTake, V3_FIELD, type TakeCues } from "./search.ts";
@@ -302,6 +302,27 @@ test("captions: 'so close' only right after a real graze of the gap, the hook na
   assert.match(hudState(tr, story, 1314).subCaption?.text ?? "", /^the last 2,998 in 2\.1 s$/);
   const left = fakeTrace([1, 20, ...finalRun(38.11, 100, 36)]);
   assert.equal(hudState(left, storyOf(left, 1314, FPS), 1314).caption?.text, "2,898 to go");
+});
+
+test("the camera pulls back to keep the innermost ring and the ball in view, and comes back once the field is empty", () => {
+  // a burst that carries the ball and the innermost ring outward at 800 px/s, then breaks the last ring
+  const frames = 300;
+  const tr = fakeTrace([], 400, [], frames);
+  for (let f = 0; f <= frames; f++) {
+    const t = f / FPS;
+    const out = t < 4 ? 0 : Math.min(1500, 800 * (t - 4));
+    tr.bx[f] = 250 + out;
+    tr.inner[f] = t < 4 ? 0 : t < 6 ? Math.floor((out / 7) % 400) : 400;
+    tr.coll[f] = tr.inner[f] - (out + 12) / 7;
+  }
+  const zoom = cameraZoom(tr, frames);
+  for (let f = 0; f <= frames; f++) {
+    if (tr.inner[f] >= 400) continue;
+    const need = Math.max(V3_FIELD.r0 + V3_FIELD.spacing * (tr.inner[f] - tr.coll[f]), Math.abs(tr.bx[f])) + 40;
+    assert.ok(need / zoom[f] <= VIEW_RADIUS * 1.05, `frame ${f}: ${need.toFixed(0)} px at zoom ${zoom[f].toFixed(2)}`);
+  }
+  assert.ok(Math.abs(zoom[60] - 1) < 1e-6, "no zoom while everything is in view");
+  assert.ok(zoom[frames] < zoom[175] * 0.6, "eases back in once the field is empty");
 });
 
 test("trace JSON round trip keeps every number (Infinity included)", () => {
