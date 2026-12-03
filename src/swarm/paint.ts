@@ -131,6 +131,12 @@ const SPRITE_SCALE: Record<SwarmIcon, number> = {
   pear: 1.2,
   berry: 1.18,
   grape: 1.2,
+  "hand-rock": 1.16,
+  "hand-paper": 1.22,
+  "hand-scissors": 1.24,
+  "code-bracket": 1.18,
+  "green-check": 1.18,
+  "bug-beetle": 1.2,
 };
 
 export interface BarSegment {

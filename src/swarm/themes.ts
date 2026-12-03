@@ -58,7 +58,13 @@ export type SwarmIcon =
   | "lemon"
   | "pear"
   | "berry"
-  | "grape";
+  | "grape"
+  | "hand-rock"
+  | "hand-paper"
+  | "hand-scissors"
+  | "code-bracket"
+  | "green-check"
+  | "bug-beetle";
 
 /** Conversion timbre played when this type wins a contact (see `audio.ts`). */
 export type SwarmSound = "tok" | "fwip" | "snip" | "bloop" | "ting" | "blip" | "twinkle" | "knock";

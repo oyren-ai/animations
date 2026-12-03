@@ -33,8 +33,11 @@ import {
   simulateStringRound,
   STRING_ROUNDS,
 } from "../src/string-arena/sim.ts";
+import { synthesizeContestWav } from "../src/contests/audio.ts";
+import { CONTEST_DEFINITIONS, simulateContestDefinition } from "../src/contests/definitions.ts";
 import { synthesizeSwarmWav } from "../src/swarm/audio.ts";
 import { simulateSwarmDefinition, SWARM_DEFINITIONS } from "../src/swarm/themes.ts";
+import { asSwarmAudioDefinition, simulateTriadDefinition, TRIAD_DEFINITIONS } from "../src/swarm/triads.ts";
 import { generateMidiAssets } from "./generate-midi-assets.ts";
 
 function parseOnlyFlag(argv: readonly string[]): string | null {
@@ -189,6 +192,44 @@ if (!onlyFilter || onlyFilter.includes("midi")) {
       audioDigest: midi.audioDigest,
     });
   }
+}
+
+for (const contest of CONTEST_DEFINITIONS) {
+  if (!matches(contest.id, contest.slug)) continue;
+  const trace = simulateContestDefinition(contest.slug);
+  const audio = synthesizeContestWav(trace, contest);
+  const audioDigest = writeWav(contest.slug, audio.wav);
+  results.push({
+    id: contest.id,
+    seed: contest.seed,
+    frames: trace.totalFrames,
+    winFrame: trace.winFrame,
+    winner: contest.teams[trace.winner].name,
+    channels: 2,
+    sampleRate: 48000,
+    audioDigest,
+  });
+  console.log(
+    `${contest.id}: ${trace.events.length} events; winner=${contest.teams[trace.winner].name} @ ${(trace.winFrame / VIDEO.fps).toFixed(2)}s; ${trace.totalFrames} frames (${(trace.totalFrames / VIDEO.fps).toFixed(2)}s + 3.00s endcard); peak=${audio.peakDb.toFixed(2)}dBFS`,
+  );
+}
+
+for (const triad of TRIAD_DEFINITIONS) {
+  if (!matches(triad.id, triad.slug)) continue;
+  const trace = simulateTriadDefinition(triad.slug);
+  const audioDigest = writeWav(triad.slug, synthesizeSwarmWav(trace, asSwarmAudioDefinition(triad)));
+  results.push({
+    id: triad.id,
+    seed: triad.config.seed,
+    seedScore: triad.seedScore,
+    frames: trace.totalFrames,
+    winFrame: trace.winFrame,
+    winner: triad.skin.types[trace.winner].name,
+    audioDigest,
+  });
+  console.log(
+    `${triad.id}: ${trace.events.length} events; winner=${triad.skin.types[trace.winner].name} @ ${(trace.winFrame / VIDEO.fps).toFixed(2)}s; ${trace.totalFrames} frames (${(trace.totalFrames / VIDEO.fps).toFixed(2)}s + 3.00s endcard)`,
+  );
 }
 
 for (const swarm of SWARM_DEFINITIONS) {

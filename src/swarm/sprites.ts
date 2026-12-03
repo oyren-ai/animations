@@ -2092,6 +2092,291 @@ function drawOrchardSprite(
 }
 
 /**
+ * Original flat-vector hand-sign sprites (`hand-rock`, `hand-paper`, `hand-scissors`) and
+ * developer triad sprites (`code-bracket`, `green-check`, `bug-beetle`). Pure canvas paths,
+ * zero emoji images, outer dark casing stroked BEFORE bright solid fills.
+ */
+function drawTriadSprite(
+  ctx: CanvasRenderingContext2D,
+  icon: "hand-rock" | "hand-paper" | "hand-scissors" | "code-bracket" | "green-check" | "bug-beetle",
+  u: number,
+  color: string,
+) {
+  contactShadow(ctx, u, 0.72);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  const casingW = Math.max(2.6, u * 0.22);
+
+  const strokeAndFill = (trace: () => void, fill: string) => {
+    trace();
+    ctx.lineWidth = casingW;
+    ctx.strokeStyle = OUTLINE;
+    ctx.stroke();
+    trace();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+
+  if (icon === "hand-rock") {
+    // Bold flat-vector clenched fist: compact palm, four top knuckles, folded front thumb.
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.roundRect(-0.74 * u, -0.34 * u, 1.48 * u, 1.06 * u, 0.38 * u);
+    }, color);
+
+    const knuckles = [-0.52, -0.18, 0.16, 0.48] as const;
+    const heights = [0.64, 0.72, 0.7, 0.58] as const;
+    for (let i = 0; i < knuckles.length; i++) {
+      const kx = knuckles[i] * u;
+      const kh = heights[i] * u;
+      strokeAndFill(() => {
+        ctx.beginPath();
+        ctx.roundRect(kx - 0.19 * u, -0.68 * u + (0.72 * u - kh) * 0.45, 0.38 * u, kh, 0.18 * u);
+      }, color);
+      // Bright knuckle highlight.
+      ctx.fillStyle = lighten(color, 0.36);
+      ctx.beginPath();
+      ctx.ellipse(kx, -0.44 * u + (0.72 * u - kh) * 0.3, 0.09 * u, 0.06 * u, 0, 0, TAU);
+      ctx.fill();
+    }
+
+    // Folded thumb wrapping across the lower-front knuckles.
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.roundRect(-0.62 * u, 0.04 * u, 0.94 * u, 0.38 * u, 0.19 * u);
+    }, lighten(color, 0.18));
+    return;
+  }
+
+  if (icon === "hand-paper") {
+    // Bold flat-vector open five-finger palm: wide thumb left + four distinct upright fingers.
+    // Splayed thumb on the left.
+    ctx.save();
+    ctx.translate(-0.56 * u, 0.24 * u);
+    ctx.rotate(-0.62);
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.roundRect(-0.18 * u, -0.58 * u, 0.36 * u, 0.72 * u, 0.17 * u);
+    }, color);
+    ctx.restore();
+
+    // Four upright splayed fingers.
+    const fingers: readonly (readonly [number, number, number, number])[] = [
+      [-0.44, -0.82, 0.28, -0.09],
+      [-0.14, -0.96, 0.29, -0.02],
+      [0.16, -0.9, 0.28, 0.04],
+      [0.44, -0.7, 0.26, 0.11],
+    ];
+    for (const [fx, fy, fw, rot] of fingers) {
+      ctx.save();
+      ctx.translate(fx * u, 0.08 * u);
+      ctx.rotate(rot);
+      strokeAndFill(() => {
+        ctx.beginPath();
+        ctx.roundRect((-fw / 2) * u, fy * u, fw * u, (-fy + 0.18) * u, (fw / 2) * u);
+      }, color);
+      ctx.restore();
+    }
+
+    // Palm body sealing the finger bases cleanly.
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.roundRect(-0.56 * u, -0.1 * u, 1.12 * u, 0.9 * u, 0.34 * u);
+    }, color);
+
+    // Subtle palm crease arcs for crisp hand definition.
+    ctx.strokeStyle = "#8aa7be";
+    ctx.lineWidth = Math.max(1.4, u * 0.08);
+    ctx.beginPath();
+    ctx.arc(-0.08 * u, 0.32 * u, 0.32 * u, -0.35, 1.15);
+    ctx.stroke();
+    return;
+  }
+
+  if (icon === "hand-scissors") {
+    // Bold flat-vector V two-finger victory/scissors hand sign.
+    // Two tall wide-open V blades (index & middle fingers).
+    for (const [tx, rot] of [
+      [-0.22, -0.24],
+      [0.16, 0.22],
+    ] as const) {
+      ctx.save();
+      ctx.translate(tx * u, 0.02 * u);
+      ctx.rotate(rot);
+      strokeAndFill(() => {
+        ctx.beginPath();
+        ctx.roundRect(-0.18 * u, -0.98 * u, 0.36 * u, 1.08 * u, 0.18 * u);
+      }, color);
+      // Inner lime highlight stripe along finger ridge.
+      ctx.fillStyle = lighten(color, 0.42);
+      ctx.beginPath();
+      ctx.roundRect(-0.06 * u, -0.86 * u, 0.12 * u, 0.62 * u, 0.06 * u);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Palm base.
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.roundRect(-0.56 * u, -0.04 * u, 1.12 * u, 0.86 * u, 0.34 * u);
+    }, color);
+
+    // Two tucked ring/pinky knuckles on the right side.
+    for (const kx of [0.16, 0.44] as const) {
+      strokeAndFill(() => {
+        ctx.beginPath();
+        ctx.roundRect(kx * u - 0.16 * u, -0.02 * u, 0.32 * u, 0.44 * u, 0.15 * u);
+      }, lighten(color, -0.08));
+    }
+
+    // Folded thumb across the tucked knuckles.
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.roundRect(-0.46 * u, 0.1 * u, 0.78 * u, 0.34 * u, 0.17 * u);
+    }, lighten(color, 0.24));
+    return;
+  }
+
+  if (icon === "code-bracket") {
+    // Bold chunky flat-vector curly code braces `{ }` with dark casing and inner highlight.
+    const drawBrace = (side: -1 | 1) => {
+      ctx.save();
+      ctx.scale(side, 1);
+      const traceBrace = () => {
+        ctx.beginPath();
+        ctx.moveTo(0.24 * u, -0.84 * u);
+        ctx.lineTo(0.56 * u, -0.84 * u);
+        ctx.quadraticCurveTo(0.76 * u, -0.84 * u, 0.76 * u, -0.58 * u);
+        ctx.lineTo(0.76 * u, -0.26 * u);
+        ctx.quadraticCurveTo(0.76 * u, -0.1 * u, 0.94 * u, 0);
+        ctx.quadraticCurveTo(0.76 * u, 0.1 * u, 0.76 * u, 0.26 * u);
+        ctx.lineTo(0.76 * u, 0.58 * u);
+        ctx.quadraticCurveTo(0.76 * u, 0.84 * u, 0.56 * u, 0.84 * u);
+        ctx.lineTo(0.24 * u, 0.84 * u);
+        ctx.lineTo(0.24 * u, 0.56 * u);
+        ctx.lineTo(0.42 * u, 0.56 * u);
+        ctx.quadraticCurveTo(0.48 * u, 0.56 * u, 0.48 * u, 0.46 * u);
+        ctx.lineTo(0.48 * u, 0.18 * u);
+        ctx.quadraticCurveTo(0.48 * u, 0.05 * u, 0.6 * u, 0);
+        ctx.quadraticCurveTo(0.48 * u, -0.05 * u, 0.48 * u, -0.18 * u);
+        ctx.lineTo(0.48 * u, -0.46 * u);
+        ctx.quadraticCurveTo(0.48 * u, -0.56 * u, 0.42 * u, -0.56 * u);
+        ctx.lineTo(0.24 * u, -0.56 * u);
+        ctx.closePath();
+      };
+      strokeAndFill(traceBrace, color);
+      ctx.restore();
+    };
+    drawBrace(-1);
+    drawBrace(1);
+
+    // Small crisp center code dot / token highlight.
+    strokeAndFill(() => {
+      ctx.beginPath();
+      ctx.arc(0, 0, 0.16 * u, 0, TAU);
+    }, lighten(color, 0.55));
+    return;
+  }
+
+  if (icon === "green-check") {
+    // Bold chunky flat-vector green checkmark badge.
+    const traceCheck = () => {
+      ctx.beginPath();
+      ctx.moveTo(-0.84 * u, 0.04 * u);
+      ctx.lineTo(-0.56 * u, -0.24 * u);
+      ctx.lineTo(-0.18 * u, 0.16 * u);
+      ctx.lineTo(0.58 * u, -0.68 * u);
+      ctx.lineTo(0.88 * u, -0.4 * u);
+      ctx.lineTo(-0.18 * u, 0.74 * u);
+      ctx.closePath();
+    };
+    strokeAndFill(traceCheck, color);
+
+    // Bright upper inner bevel for pop on dark ink.
+    ctx.fillStyle = lighten(color, 0.45);
+    ctx.beginPath();
+    ctx.moveTo(-0.7 * u, 0.02 * u);
+    ctx.lineTo(-0.55 * u, -0.12 * u);
+    ctx.lineTo(-0.18 * u, 0.28 * u);
+    ctx.lineTo(0.58 * u, -0.56 * u);
+    ctx.lineTo(0.68 * u, -0.46 * u);
+    ctx.lineTo(-0.18 * u, 0.46 * u);
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
+
+  // `bug-beetle`: cute bold top-down beetle with six legs, twin antennae, dark head, and spotted red shell.
+  // Six crisp legs stroked behind the body.
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = Math.max(2.2, u * 0.14);
+  for (const s of [-1, 1] as const) {
+    ctx.beginPath();
+    ctx.moveTo(s * 0.45 * u, -0.2 * u);
+    ctx.lineTo(s * 0.88 * u, -0.42 * u);
+    ctx.moveTo(s * 0.54 * u, 0.12 * u);
+    ctx.lineTo(s * 0.94 * u, 0.14 * u);
+    ctx.moveTo(s * 0.44 * u, 0.44 * u);
+    ctx.lineTo(s * 0.84 * u, 0.68 * u);
+    ctx.stroke();
+  }
+
+  // Twin curved antennae.
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = Math.max(1.8, u * 0.11);
+  for (const s of [-1, 1] as const) {
+    ctx.beginPath();
+    ctx.moveTo(s * 0.16 * u, -0.68 * u);
+    ctx.quadraticCurveTo(s * 0.36 * u, -0.96 * u, s * 0.52 * u, -0.88 * u);
+    ctx.stroke();
+  }
+
+  // Dark head cap.
+  strokeAndFill(() => {
+    ctx.beginPath();
+    ctx.arc(0, -0.52 * u, 0.32 * u, 0, TAU);
+  }, "#1e293b");
+
+  // Two bright little eyes.
+  ctx.fillStyle = "#f8fafc";
+  ctx.beginPath();
+  ctx.arc(-0.12 * u, -0.62 * u, 0.065 * u, 0, TAU);
+  ctx.arc(0.12 * u, -0.62 * u, 0.065 * u, 0, TAU);
+  ctx.fill();
+
+  // Plump oval coral-red wing shell.
+  strokeAndFill(() => {
+    ctx.beginPath();
+    ctx.ellipse(0, 0.16 * u, 0.62 * u, 0.68 * u, 0, 0, TAU);
+  }, color);
+
+  // Center wing split line + 4 classic dark spots + shell gleam.
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = Math.max(2, u * 0.11);
+  ctx.beginPath();
+  ctx.moveTo(0, -0.5 * u);
+  ctx.lineTo(0, 0.82 * u);
+  ctx.stroke();
+
+  ctx.fillStyle = OUTLINE;
+  for (const [sx, sy, sr] of [
+    [-0.28, -0.06, 0.12],
+    [0.28, -0.06, 0.12],
+    [-0.26, 0.36, 0.11],
+    [0.26, 0.36, 0.11],
+  ] as const) {
+    ctx.beginPath();
+    ctx.arc(sx * u, sy * u, sr * u, 0, TAU);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = lighten(color, 0.45);
+  ctx.beginPath();
+  ctx.ellipse(-0.24 * u, -0.26 * u, 0.15 * u, 0.09 * u, -0.4, 0, TAU);
+  ctx.fill();
+}
+
+/**
  * Draw one sprite centred at (x, y). `size` is the diameter in px; `angle`
  * sets the heading for scissors; `variant` picks a rock or paper look;
  * `open` animates the scissors blades (0..1).
@@ -2142,6 +2427,15 @@ export function drawSprite(
     drawStudioSprite(ctx, icon, u, color);
   } else if (icon === "apple" || icon === "lemon" || icon === "pear" || icon === "berry" || icon === "grape") {
     drawOrchardSprite(ctx, icon, u, color);
+  } else if (
+    icon === "hand-rock" ||
+    icon === "hand-paper" ||
+    icon === "hand-scissors" ||
+    icon === "code-bracket" ||
+    icon === "green-check" ||
+    icon === "bug-beetle"
+  ) {
+    drawTriadSprite(ctx, icon, u, color);
   } else {
     drawRivalShape(ctx, icon, u, color);
   }
