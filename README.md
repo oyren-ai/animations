@@ -82,6 +82,44 @@ pnpm still AlgoRaceMaze out/frame.jpg --frame=600 --scale=0.5
 
 Output goes in `out/`; generated WAV files and manifests go in `public/generated/` (both gitignored).
 
+---
+
+## Make a meme
+
+`MemeImage` and `MemeVideo` turn any local photo or video clip into a phone-readable meme (`vertical` `1080 × 1920`, `square` `1080 × 1080`, or `wide` `1920 × 1080`, with `crop` or `pad` fit) using the open-licensed **Anton** display font (`src/meme/fonts/OFL.txt`) and the shared Oyren brand tokens. Pass your source file at render time; keep third-party footage out of git.
+
+1. **Classic photo meme (top + bottom text, optional corner mark):**
+
+   ~~~sh
+   pnpm meme --src path/to/photo.jpg \
+     --top "Left the agent running overnight" \
+     --bottom "Woke up to 0 bytes free" \
+     --shape square --fit crop --watermark \
+     --out out/meme-photo.png
+   ~~~
+
+2. **Object-label meme (boxes positioned via JSON):**
+
+   ~~~sh
+   pnpm meme --src path/to/photo.jpg \
+     --labels path/to/labels.json \
+     --shape wide --fit crop --watermark \
+     --out out/meme-labels.jpg
+   ~~~
+
+   Where `labels.json` is an array such as `[{"x": 0.35, "y": 0.45, "text": "Open laptop"}, {"x": 0.72, "y": 0.30, "text": "Cold coffee"}]`.
+
+3. **Trimmed video meme with timed captions (keep or drop source sound):**
+
+   ~~~sh
+   pnpm meme --src path/to/clip.mp4 --start 8 --end 16 \
+     --captions path/to/captions.json \
+     --shape vertical --fit crop --audio keep --watermark \
+     --out out/meme-video.mp4
+   ~~~
+
+   Where `captions.json` is an array such as `[{"startSec": 0, "endSec": 3.5, "text": "11:45 PM: one quick refactor"}, {"startSec": 3.5, "endSec": 8, "text": "7:00 AM: 14 open branches"}]`. Pass `--audio drop` to strip the source soundtrack.
+
 ### Preview a hit composition without a browser
 
 The four short-video compositions under `src/hits/` can be inspected without Chromium via `scripts/preview-hit.mjs` (optional `@napi-rs/canvas`):

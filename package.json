@@ -16,6 +16,7 @@
     "render": "pnpm assets && node scripts/render.mjs",
     "render:fast": "node scripts/render.mjs --fast",
     "still": "pnpm assets && remotion still src/index.ts",
+    "meme": "node scripts/meme.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/run-tests.mjs"
   },
