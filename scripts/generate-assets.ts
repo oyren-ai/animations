@@ -36,6 +36,17 @@ import {
 import { synthesizeSwarmWav } from "../src/swarm/audio.ts";
 import { simulateSwarmDefinition, SWARM_DEFINITIONS } from "../src/swarm/themes.ts";
 import { generateMidiAssets } from "./generate-midi-assets.ts";
+import { synthesizeRingEscape2Audio } from "../src/ring-escape-2/audio.ts";
+import { readPcm16Wav } from "../src/ring-escape-2/music.ts";
+import {
+  RING_FPS as RING2_FPS,
+  SCENE_SECONDS as RING2_SCENE_SECONDS,
+  TOTAL_FRAMES as RING2_TOTAL_FRAMES,
+  TRACE_FILE as RING2_TRACE_FILE,
+  simulateRings as simulateRings2,
+  traceToJson as ring2TraceToJson,
+} from "../src/ring-escape-2/sim.ts";
+import { decodeRingEscape2Music } from "./ring-escape-2-music.ts";
 
 function parseOnlyFlag(argv: readonly string[]): string | null {
   for (let i = 0; i < argv.length; i++) {
@@ -245,6 +256,35 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+// RingEscapeNocturne (with the music) and RingEscapeNocturneNoMusic (the same clip, taps and chimes only)
+// share one simulated run and differ only in their soundtrack file
+const ring2WithMusic = matches("RingEscapeNocturne", "ring-escape-nocturne");
+const ring2NoMusic = matches("RingEscapeNocturneNoMusic", "ring-escape-nocturne-no-music");
+if (ring2WithMusic || ring2NoMusic) {
+  const trace = simulateRings2();
+  // the browser reads this run instead of re-simulating it (see TRACE_FILE in src/ring-escape-2/sim.ts)
+  writeFileSync(new URL(`../public/generated/${RING2_TRACE_FILE}`, import.meta.url), ring2TraceToJson(trace));
+  if (ring2WithMusic) {
+    // the music is a committed 43 s excerpt of a public-domain recording (public/audio/ring-escape-2/)
+    const musicPath = decodeRingEscape2Music();
+    const audio = synthesizeRingEscape2Audio(trace, readPcm16Wav(new Uint8Array(readFileSync(musicPath))), RING2_SCENE_SECONDS);
+    const audioDigest = writeWav("ring-escape-nocturne", audio.wav);
+    results.push({ id: "RingEscapeNocturne", fps: RING2_FPS, frames: RING2_TOTAL_FRAMES, channels: 2, sampleRate: 48000, audioDigest });
+    console.log(
+      `RingEscapeNocturne: ${trace.escapes.length} escapes, ${trace.bounces.length} bounces; peak=${audio.peakDb.toFixed(2)}dBFS quiet=${audio.quietRmsDb.toFixed(1)}dB loud=${audio.loudRmsDb.toFixed(1)}dB`,
+    );
+  }
+  if (ring2NoMusic) {
+    // no recording at all (null music): the same bounce taps and escape chimes, for a song added inside the app
+    const audio = synthesizeRingEscape2Audio(trace, null, RING2_SCENE_SECONDS);
+    const audioDigest = writeWav("ring-escape-nocturne-no-music", audio.wav);
+    results.push({ id: "RingEscapeNocturneNoMusic", fps: RING2_FPS, frames: RING2_TOTAL_FRAMES, channels: 2, sampleRate: 48000, audioDigest });
+    console.log(
+      `RingEscapeNocturneNoMusic: ${trace.escapes.length} escapes, ${trace.bounces.length} bounces, no music; peak=${audio.peakDb.toFixed(2)}dBFS rms=${audio.quietRmsDb.toFixed(1)}dB`,
+    );
+  }
 }
 
 if (onlyFilter) {
