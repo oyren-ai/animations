@@ -13,6 +13,7 @@ import { auditTrace, simulate, STYLES } from "../src/ball-drop/sim.ts";
 import { CODE_REEL_COMPOSITIONS } from "../src/code-reels/index.ts";
 import { COMEBACK_COMPOSITIONS, simulateComeback, synthesizeComebackWav } from "../src/comebacks/index.ts";
 import { COUNTRY_MAPS } from "../src/country-maps/fourier.ts";
+import { DANGER_COMPOSITIONS } from "../src/dangers/index.ts";
 import { buildCombinedDropTimeline, DROP_STYLES, simulateDropArena } from "../src/drop-arenas/sim.ts";
 import { GPU_AUDIO_COMPOSITIONS, synthesizeGpuAudioSceneWav } from "../src/gpu-scenes/index.ts";
 import { HIT_COMPOSITIONS, synthesizeHitWav } from "../src/hits/index.ts";
@@ -245,6 +246,25 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+for (const danger of DANGER_COMPOSITIONS) {
+  if (!matches(danger.spec.id, danger.spec.slug)) continue;
+  const trace = danger.simulate();
+  const audio = danger.synthesizeAudio(trace);
+  const audioDigest = writeWav(danger.spec.slug, audio.wav);
+  results.push({
+    id: danger.spec.id,
+    seed: danger.spec.seed,
+    frames: danger.spec.totalFrames,
+    closingStartFrame: danger.spec.closingStartFrame,
+    channels: 2,
+    sampleRate: 48000,
+    audioDigest,
+  });
+  console.log(
+    `${danger.spec.id}: closing=${(danger.spec.closingStartFrame / VIDEO.fps).toFixed(2)}s; ${danger.spec.totalFrames} frames (${(danger.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`,
+  );
 }
 
 if (onlyFilter) {
