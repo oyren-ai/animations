@@ -181,60 +181,68 @@ function paintGrid(ctx: CanvasRenderingContext2D, cam: CameraState): void {
 }
 
 function cellColors(age: number, isHighway: boolean): { core: string; bloom: string; spec: number } {
-  if (age < 14) {
-    return {
-      core: "#ebffd4",
-      bloom: "rgba(210, 255, 120, 0.95)",
-      spec: 0.72,
-    };
-  }
   if (isHighway) {
-    if (age < 120) {
+    if (age < 18) {
       return {
-        core: "#c8ff4d",
-        bloom: "rgba(185, 255, 65, 0.88)",
-        spec: 0.55,
+        core: "#c8ff3d",
+        bloom: "rgba(195, 255, 55, 0.80)",
+        spec: 0.34,
       };
     }
-    if (age < 480) {
+    if (age < 140) {
       return {
-        core: "#7cf7b8",
-        bloom: "rgba(95, 240, 180, 0.72)",
-        spec: 0.36,
+        core: "#a6f95c",
+        bloom: "rgba(160, 250, 95, 0.72)",
+        spec: 0.28,
+      };
+    }
+    if (age < 520) {
+      return {
+        core: "#6ef0ba",
+        bloom: "rgba(95, 240, 185, 0.64)",
+        spec: 0.22,
       };
     }
     return {
-      core: "#4de2c8",
-      bloom: "rgba(64, 224, 200, 0.62)",
-      spec: 0.26,
+      core: "#49dec8",
+      bloom: "rgba(64, 224, 200, 0.56)",
+      spec: 0.18,
     };
   }
-  // Chaos / symmetry cells cool gradually with real step age: bright mint-cyan frontier -> luminous cerulean core.
-  if (age < 90) {
+  // Early & chaos cells: luminous aqua-cyan frontier cooling gracefully into deep cerulean core
+  // without blowing out to white so the bright warm-gold ant always stands out cleanly.
+  if (age < 18) {
     return {
-      core: "#9df9f0",
-      bloom: "rgba(115, 240, 235, 0.80)",
-      spec: 0.42,
+      core: "#6ff4f0",
+      bloom: "rgba(88, 240, 238, 0.70)",
+      spec: 0.28,
     };
   }
-  if (age < 380) {
+  if (age < 100) {
     return {
-      core: "#48cef7",
-      bloom: "rgba(56, 189, 248, 0.66)",
-      spec: 0.26,
+      core: "#4edcf6",
+      bloom: "rgba(66, 215, 245, 0.62)",
+      spec: 0.22,
+    };
+  }
+  if (age < 400) {
+    return {
+      core: "#33b7eb",
+      bloom: "rgba(50, 182, 238, 0.54)",
+      spec: 0.16,
     };
   }
   if (age < 1500) {
     return {
-      core: "#259bd4",
-      bloom: "rgba(38, 155, 215, 0.48)",
-      spec: 0.14,
+      core: "#2291ca",
+      bloom: "rgba(36, 148, 208, 0.44)",
+      spec: 0.1,
     };
   }
   return {
-    core: "#1b78ae",
-    bloom: "rgba(28, 125, 182, 0.38)",
-    spec: 0.08,
+    core: "#1972a6",
+    bloom: "rgba(28, 122, 178, 0.34)",
+    spec: 0.06,
   };
 }
 
@@ -330,11 +338,11 @@ function paintCells(
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     // Wide soft halo
-    ctx.globalAlpha = 0.44;
+    ctx.globalAlpha = 0.36;
     ctx.filter = "blur(9px)";
     ctx.drawImage(bloom.canvas, 0, 0, BLOOM_W, BLOOM_H, 0, 0, W, H);
     // Tight inner glow
-    ctx.globalAlpha = 0.32;
+    ctx.globalAlpha = 0.22;
     ctx.filter = "blur(3px)";
     ctx.drawImage(bloom.canvas, 0, 0, BLOOM_W, BLOOM_H, 0, 0, W, H);
     ctx.filter = "none";
@@ -391,8 +399,8 @@ function paintAnt(
       const p0 = gridToScreen(cam, trace.stepX[s], trace.stepY[s]);
       const p1 = gridToScreen(cam, trace.stepX[s + 1], trace.stepY[s + 1]);
       const u = (s - startStep + 1) / (step - startStep);
-      ctx.strokeStyle = `rgba(235, 255, 165, ${(u * u * 0.58).toFixed(3)})`;
-      ctx.lineWidth = Math.max(1.8, cam.cellSize * 0.24 * u);
+      ctx.strokeStyle = `rgba(255, 222, 115, ${(u * u * 0.56).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1.8, cam.cellSize * 0.22 * u);
       ctx.beginPath();
       ctx.moveTo(p0.sx, p0.sy);
       ctx.lineTo(p1.sx, p1.sy);
@@ -404,12 +412,12 @@ function paintAnt(
   // Delicate expanding pulse ring right at step 10,000!
   const since10k = frame - trace.frameStep10000;
   if (since10k >= 0 && since10k < 44) {
-    const p = since10k / 44;
+    const p = (since10k + 1) / 44;
     const origin10k = gridToScreen(cam, trace.stepX[10000], trace.stepY[10000]);
-    const r = 16 + easeOut(p) * 165;
+    const r = 24 + easeOut(p) * 165;
     ctx.save();
-    ctx.strokeStyle = `rgba(200, 255, 0, ${((1 - p) ** 1.6 * 0.82).toFixed(3)})`;
-    ctx.lineWidth = 4.5 * (1 - p * 0.6);
+    ctx.strokeStyle = `rgba(200, 255, 0, ${((1 - p) ** 1.5 * 0.85).toFixed(3)})`;
+    ctx.lineWidth = 4.5 * (1 - p * 0.55);
     ctx.beginPath();
     ctx.arc(origin10k.sx, origin10k.sy, r, 0, Math.PI * 2);
     ctx.stroke();
@@ -419,17 +427,17 @@ function paintAnt(
   // If the ant has marched off the right edge of the screen, paint a soft departing glow at the screen edge!
   if (pos.sx > W - 6) {
     const distOff = pos.sx - W;
-    const edgeAlpha = clamp01(1 - distOff / 320) * 0.7;
+    const edgeAlpha = clamp01(1 - distOff / 320) * 0.72;
     if (edgeAlpha > 0.01) {
       const ey = Math.max(410, Math.min(1380, pos.sy));
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      const eg = ctx.createRadialGradient(W, ey, 6, W, ey, 140);
-      eg.addColorStop(0, `rgba(245, 255, 190, ${edgeAlpha.toFixed(3)})`);
-      eg.addColorStop(0.45, `rgba(200, 255, 0, ${(edgeAlpha * 0.42).toFixed(3)})`);
+      const eg = ctx.createRadialGradient(W, ey, 6, W, ey, 145);
+      eg.addColorStop(0, `rgba(255, 240, 175, ${edgeAlpha.toFixed(3)})`);
+      eg.addColorStop(0.42, `rgba(251, 191, 36, ${(edgeAlpha * 0.45).toFixed(3)})`);
       eg.addColorStop(1, "rgba(200, 255, 0, 0)");
       ctx.fillStyle = eg;
-      ctx.fillRect(W - 150, ey - 150, 150, 300);
+      ctx.fillRect(W - 155, ey - 155, 155, 310);
       ctx.restore();
     }
     return;
@@ -438,50 +446,60 @@ function paintAnt(
   if (pos.sx < -80 || pos.sy < -80 || pos.sy > H + 80) return;
 
   const cs = cam.cellSize;
-  const coronaR = Math.max(30, cs * 1.45);
-  const coreR = Math.max(8.5, cs * 0.48);
+  const coronaR = Math.max(32, cs * 1.48);
+  const coreR = Math.max(9.5, cs * 0.48);
 
   ctx.save();
-  // Additive radial halo around the bright ant
+  // Warm golden-amber radial halo contrasting crisply against cool cyan/lime cells
   ctx.globalCompositeOperation = "lighter";
   const halo = ctx.createRadialGradient(pos.sx, pos.sy, 2, pos.sx, pos.sy, coronaR);
-  halo.addColorStop(0, "rgba(255, 255, 240, 0.96)");
-  halo.addColorStop(0.24, "rgba(254, 240, 138, 0.65)");
-  halo.addColorStop(0.55, "rgba(200, 255, 0, 0.24)");
-  halo.addColorStop(1, "rgba(200, 255, 0, 0)");
+  halo.addColorStop(0, "rgba(255, 252, 225, 0.94)");
+  halo.addColorStop(0.24, "rgba(253, 210, 75, 0.72)");
+  halo.addColorStop(0.55, "rgba(249, 140, 35, 0.28)");
+  halo.addColorStop(1, "rgba(249, 115, 22, 0)");
   ctx.fillStyle = halo;
   ctx.beginPath();
   ctx.arc(pos.sx, pos.sy, coronaR, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // Crisp bright directional ant chevron / silhouette
+  // Crisp bright directional ant chevron with subtle dark contrast rim so it pops even over fresh lit tiles
   ctx.save();
   ctx.translate(pos.sx, pos.sy);
   ctx.rotate(angle);
 
-  ctx.shadowColor = "rgba(255, 252, 200, 0.95)";
+  ctx.shadowColor = "rgba(253, 224, 71, 0.95)";
   ctx.shadowBlur = 16;
-  ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  ctx.moveTo(coreR * 0.95, 0);
-  ctx.lineTo(-coreR * 0.65, -coreR * 0.68);
+  ctx.moveTo(coreR * 0.98, 0);
+  ctx.lineTo(-coreR * 0.68, -coreR * 0.7);
   ctx.lineTo(-coreR * 0.3, 0);
-  ctx.lineTo(-coreR * 0.65, coreR * 0.68);
+  ctx.lineTo(-coreR * 0.68, coreR * 0.7);
   ctx.closePath();
+  ctx.lineWidth = Math.max(2.2, cs * 0.085);
+  ctx.strokeStyle = "rgba(4, 10, 18, 0.90)";
+  ctx.lineJoin = "round";
+  ctx.stroke();
+  ctx.fillStyle = "#fffdf2";
   ctx.fill();
 
-  // Delicate bright core dot & antennae when zoomed in closely
+  // Warm gold inner spine accent for instant readability at close zoom
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.arc(coreR * 0.14, 0, Math.max(2.6, coreR * 0.25), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Delicate golden antennae when zoomed in closely
   if (cs >= 24) {
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = "rgba(254, 240, 138, 0.95)";
-    ctx.lineWidth = Math.max(1.8, cs * 0.055);
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = Math.max(2, cs * 0.06);
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(coreR * 0.72, -coreR * 0.15);
-    ctx.lineTo(coreR * 1.28, -coreR * 0.45);
-    ctx.moveTo(coreR * 0.72, coreR * 0.15);
-    ctx.lineTo(coreR * 1.28, coreR * 0.45);
+    ctx.moveTo(coreR * 0.74, -coreR * 0.16);
+    ctx.lineTo(coreR * 1.32, -coreR * 0.46);
+    ctx.moveTo(coreR * 0.74, coreR * 0.16);
+    ctx.lineTo(coreR * 1.32, coreR * 0.46);
     ctx.stroke();
 
     // Subtle next-step direction indicator dot in front of nose at 1x
@@ -490,9 +508,9 @@ function paintAnt(
       const next = gridToScreen(cam, trace.stepX[step] + DIR_DX[dir], trace.stepY[step] + DIR_DY[dir]);
       ctx.restore();
       ctx.save();
-      ctx.fillStyle = "rgba(254, 240, 138, 0.35)";
+      ctx.fillStyle = "rgba(253, 224, 71, 0.48)";
       ctx.beginPath();
-      ctx.arc(next.sx, next.sy, Math.max(3, cs * 0.08), 0, Math.PI * 2);
+      ctx.arc(next.sx, next.sy, Math.max(3.5, cs * 0.085), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       return;
@@ -525,7 +543,7 @@ function paintEdgeScrims(ctx: CanvasRenderingContext2D): void {
 function paintHeader(ctx: CanvasRenderingContext2D, trace: LangtonTrace, frame: number, step: number): void {
   const cx = LANGTON_LAYOUT.centerX;
   const since10k = frame - trace.frameStep10000;
-  const pulse10k = since10k >= 0 && since10k < 36 ? Math.sin((since10k / 36) * Math.PI) : 0;
+  const pulse10k = since10k >= 0 && since10k < 42 ? (1 - since10k / 42) ** 1.4 : 0;
 
   ctx.save();
   ctx.textBaseline = "middle";
@@ -675,7 +693,7 @@ function paintTelemetryBar(ctx: CanvasRenderingContext2D, trace: LangtonTrace, f
   const speed = trace.frameSpeedMult[frame];
   const phase = phaseAt(trace, step);
   const since10k = frame - trace.frameStep10000;
-  const flash10k = since10k >= 0 && since10k < 36 ? Math.sin((since10k / 36) * Math.PI) : 0;
+  const flash10k = since10k >= 0 && since10k < 42 ? (1 - since10k / 42) ** 1.4 : 0;
 
   const barX = 54;
   const barW = 972;

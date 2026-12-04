@@ -201,11 +201,11 @@ export function cameraForFrame(frame: number, step: number): CameraState {
 
   // Target at revealPan = 1:
   //   anchor = (540, 975), cellSize = 11.2
-  //   centerX = 16.5, centerY = -12.5 => grid origin (0,0) lands at screen (540 - 16.5*11.2, 975 + 12.5*11.2) = (355, 1115)
-  //   Chaos cloud [-29..19, -22..22] -> screen x in [30, 568], y in [869, 1361] (well above caption at y=1472!)
-  //   Highway from (15,10) -> screen (523, 1227) climbing +22.4px right, -22.4px up per 104 steps
-  //   Exits right screen edge x = 1080 around step 12,560 (t ~ 32.8s) at screen y ~ 670!
-  const centerX = lerp(chaosCenterX, 16.5, revealPan);
+  //   centerX = 14.8, centerY = -12.5 => grid origin (0,0) lands at screen (540 - 14.8*11.2, 975 + 12.5*11.2) = (374, 1115)
+  //   Chaos cloud [-29..19, -22..22] -> screen x in [49, 587], y in [869, 1361] (generous ~50px left margin!)
+  //   Highway from (15,10) -> screen (542, 1227) climbing +22.4px right, -22.4px up per 104 steps
+  //   Exits right screen edge x = 1080 around step 12,480 (t ~ 32.6s) at screen y ~ 689!
+  const centerX = lerp(chaosCenterX, 14.8, revealPan);
   const centerY = lerp(chaosCenterY, -12.5, revealPan);
 
   return {
