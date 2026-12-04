@@ -1,9 +1,11 @@
 import { Composition, Folder } from "remotion";
 import { OYREN_END_CARD_FRAMES, OyrenRepoEndCardComposition } from "./brand/OyrenBrand.tsx";
+import { BIRTHDAY_FPS, BIRTHDAY_ID, TOTAL_FRAMES as BIRTHDAY_TOTAL_FRAMES } from "./birthday/index.ts";
 import { STYLES } from "./ball-drop/sim.ts";
 import { CODE_REEL_COMPOSITIONS } from "./code-reels/index.ts";
 import { COMEBACK_COMPOSITIONS } from "./comebacks/index.ts";
 import { AnimationShell } from "./components/AnimationShell.tsx";
+import { BirthdayParadoxShell } from "./components/BirthdayParadoxShell.tsx";
 import { CodeReelShell } from "./components/CodeReelShell.tsx";
 import { ComebackShell } from "./components/ComebackShell.tsx";
 import { FourierExplainerShell } from "./components/FourierExplainerShell.tsx";
@@ -39,6 +41,17 @@ export function Root() {
 
   return (
     <>
+      <Folder name="Originals">
+        <Composition
+          id={BIRTHDAY_ID}
+          component={BirthdayParadoxShell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={BIRTHDAY_FPS}
+          durationInFrames={BIRTHDAY_TOTAL_FRAMES}
+        />
+      </Folder>
+
       <Folder name="Code-Reels">
         {CODE_REEL_COMPOSITIONS.map((reel) => (
           <Composition
