@@ -23,6 +23,13 @@ import { buildRopeHarpScore } from "../src/music-rope-harp/score.ts";
 import { synthesizePieceWav } from "../src/music/synth.ts";
 import { synthesizePatateWav } from "../src/patate/audio.ts";
 import { PATATE_COMPOSITIONS, simulatePatate } from "../src/patate/sim.ts";
+import {
+  POLYA_WALK_ID,
+  POLYA_WALK_SLUG,
+  WALK_FPS,
+  getPolyaWalkTrace,
+  synthesizePolyaWalkAudio,
+} from "../src/polya-walk/index.ts";
 import { synthesizeShowcaseWav } from "../src/repo-showcase/audio.ts";
 import { SHOWCASE_TOTAL_FRAMES } from "../src/repo-showcase/timing.ts";
 import { SETPIECE_COMPOSITIONS } from "../src/setpieces/index.ts";
@@ -245,6 +252,33 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+if (matches(POLYA_WALK_ID, POLYA_WALK_SLUG)) {
+  const trace = getPolyaWalkTrace();
+  const audio = synthesizePolyaWalkAudio(trace);
+  const audioDigest = writeWav(POLYA_WALK_SLUG, audio.wav);
+  results.push({
+    id: POLYA_WALK_ID,
+    seed: trace.seed,
+    fps: WALK_FPS,
+    frames: trace.totalFrames,
+    walkersPerWorld: trace.walkersPerWorld,
+    maxSteps: trace.maxSteps,
+    finalReturned: {
+      d1: trace.world1D.finalReturned,
+      d2: trace.world2D.finalReturned,
+      d3: trace.world3D.finalReturned,
+    },
+    channels: 2,
+    sampleRate: 48000,
+    audioDigest,
+  });
+  console.log(
+    `${POLYA_WALK_ID}: ${trace.totalFrames} frames at ${WALK_FPS} fps (${(trace.totalFrames / WALK_FPS).toFixed(2)}s); ` +
+      `returned=${trace.world1D.finalReturned}/${trace.world2D.finalReturned}/${trace.world3D.finalReturned} of ${trace.walkersPerWorld}; ` +
+      `peak=${audio.peakDb.toFixed(2)}dBFS rms=${audio.rmsDb.toFixed(2)}dBFS`,
+  );
 }
 
 if (onlyFilter) {
