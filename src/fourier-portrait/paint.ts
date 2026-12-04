@@ -28,10 +28,13 @@ export interface Rect {
 
 const ASPECT = PORTRAIT_META.imageW / PORTRAIT_META.imageH; // 640 / 778
 
-function makeBox(cx: number, topY: number, height: number): Rect {
-  const w = Math.round(height * ASPECT);
-  return { x: Math.round(cx - w / 2), y: topY, w, h: height };
-}
+/**
+ * Center the actual portrait contour bounds (x in 0.304..0.880, y in 0.142..0.978)
+ * dead-center inside stageCard (cx = 540, cy = 936) during drawing Acts 1-4,
+ * leaving generous symmetric room around the portrait for the largest epicycle rings.
+ */
+const DRAW_BOX_H = 1090;
+const DRAW_BOX_W = Math.round(DRAW_BOX_H * ASPECT);
 
 export const FOURIER_LAYOUT = {
   width: 1080,
@@ -44,8 +47,13 @@ export const FOURIER_LAYOUT = {
   sublineY: 344,
   /** Stage card framing the spinning circles during Acts 1-4. */
   stageCard: { x: 48, y: 382, w: 984, h: 1108 } as Rect,
-  /** Portrait coordinate box centered inside stageCard during Acts 1-4. */
-  drawBox: makeBox(540, 464, 960),
+  /** Portrait coordinate box geometrically centered inside stageCard during Acts 1-4. */
+  drawBox: {
+    x: Math.round(540 - 0.5923 * DRAW_BOX_W),
+    y: Math.round(936 - 0.56 * DRAW_BOX_H),
+    w: DRAW_BOX_W,
+    h: DRAW_BOX_H,
+  } as Rect,
   /** Telemetry HUD bar under stageCard during Acts 1-4. */
   hudCard: { x: 60, y: 1520, w: 960, h: 146 } as Rect,
   /** Side-by-side panels during Act 5 reveal (exact portrait aspect ratio). */
@@ -289,13 +297,13 @@ function paintEpicycleChain(
     const cy = box.y + link.fromY * scale;
     const rankFrac = i / Math.max(1, n);
     const isNew = i >= state.prevCircles && state.phase === "morph";
-    const ringAlpha = alpha * (isNew ? 0.55 : 0.42 - 0.18 * rankFrac);
+    const ringAlpha = alpha * (isNew ? 0.68 : 0.58 - 0.24 * rankFrac);
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.strokeStyle = isNew
       ? `rgba(200, 255, 0, ${ringAlpha.toFixed(3)})`
-      : `rgba(125, 211, 252, ${ringAlpha.toFixed(3)})`;
-    ctx.lineWidth = i < 12 ? 1.5 : 1.05;
+      : `rgba(147, 224, 255, ${ringAlpha.toFixed(3)})`;
+    ctx.lineWidth = i < 10 ? 2.0 : 1.3;
     ctx.stroke();
   }
 
@@ -307,22 +315,22 @@ function paintEpicycleChain(
   for (let i = 0; i < n; i++) {
     ctx.lineTo(box.x + links[i].toX * scale, box.y + links[i].toY * scale);
   }
-  ctx.strokeStyle = `rgba(241, 245, 249, ${(0.56 * alpha).toFixed(3)})`;
-  ctx.lineWidth = 1.45;
+  ctx.strokeStyle = `rgba(241, 245, 249, ${(0.72 * alpha).toFixed(3)})`;
+  ctx.lineWidth = 1.75;
   ctx.lineJoin = "round";
   ctx.stroke();
 
   // 3. Tiny bright pivot pins on the largest 16 mechanical joints + DC anchor
-  ctx.fillStyle = `rgba(224, 242, 254, ${(0.78 * alpha).toFixed(3)})`;
+  ctx.fillStyle = `rgba(224, 242, 254, ${(0.88 * alpha).toFixed(3)})`;
   ctx.beginPath();
-  ctx.arc(originX, originY, 3.8, 0, Math.PI * 2);
+  ctx.arc(originX, originY, 4.4, 0, Math.PI * 2);
   ctx.fill();
   const pinCount = Math.min(16, n);
   for (let i = 0; i < pinCount; i++) {
     const r = links[i].radius * scale;
     if (r < 4) continue;
     ctx.beginPath();
-    ctx.arc(box.x + links[i].toX * scale, box.y + links[i].toY * scale, 2.3, 0, Math.PI * 2);
+    ctx.arc(box.x + links[i].toX * scale, box.y + links[i].toY * scale, 2.7, 0, Math.PI * 2);
     ctx.fill();
   }
 
