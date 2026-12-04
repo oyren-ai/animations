@@ -34,7 +34,7 @@ import { CONTESTANTS, DISCLAIMER, HOOK_LINES } from "../src/ring-battle/paint.ts
 import { END_CARD_SECONDS, RING_BATTLE_FPS, RING_BATTLE_ID, type RingBattleProps } from "../src/ring-battle/RingBattleShell.tsx";
 import { burstsOf, DEFAULT_BATTLE_RULES, lastThirdStart, scoreBattle, type BattleRules, type BattleScore } from "../src/ring-battle/score.ts";
 import { battleParams } from "../src/ring-battle/setup.ts";
-import { battleToJson, simulateBattle, type BattleParams, type BattleTrace } from "../src/ring-battle/sim.ts";
+import { battleToJson, HIT_MIN_GAP, HIT_MIN_SPEED, noticeableClashes, simulateBattle, type BattleParams, type BattleTrace } from "../src/ring-battle/sim.ts";
 import { describeBattle, rankFound, searchBattleSeeds, type BattleFound } from "./ring-battle-search.ts";
 import {
   contactSheet,
@@ -152,7 +152,7 @@ export function raceReport(o: {
     ...s.leadChanges.map((l) => `  ${l.t.toFixed(3)} s: ${name(l.to)} passes ${name(l.from)} (${l.scores.map((v, i) => `${name(i)} ${formatInt(v)}`).join(", ")})`),
     `Bursts of 20 or more by one ball:`,
     ...bursts.map((b) => `  ${b.start.toFixed(2)}-${b.end.toFixed(2)} s: ${name(b.ball)} ${formatInt(b.count)} in a row`),
-    `Bounces ${trace.bounces.filter((b) => b.t <= take.sceneSec).length}, ball-to-ball hits ${trace.clashes.filter((c) => c.t <= take.sceneSec).length}`,
+    `Bounces ${trace.bounces.filter((b) => b.t <= take.sceneSec).length}; ball-to-ball contacts ${trace.clashes.filter((c) => c.t <= take.sceneSec).length}, of which ${noticeableClashes(trace.clashes).filter((c) => c.t <= take.sceneSec).length} are hits (${HIT_MIN_SPEED} px/s or faster, one per pair per ${HIT_MIN_GAP} s) that get a flash and a knock`,
     `Escape moments (first of each burst) on a beat or strong onset, within ${rules.beatFrames} frames: ${s.beatHits} of ${s.moments}; all escapes: ${esc.filter((e) => nearestGap(take.targets ?? [], e.t) <= tol).length} of ${esc.length}`,
     "",
     `Envelope (measured on the gain applied to the music): full within ${et.riseMs.toFixed(1)} ms of every escape; back to ${(o.env.quietGain * 100).toFixed(0)} % ${et.easeMs.toFixed(0)} ms after an isolated escape`,

@@ -36,7 +36,7 @@ import {
 import { isNearMiss } from "../ring-escape-3/search.ts";
 import { formatInt, gapAngleOf } from "../ring-escape-3/sim.ts";
 import { burstsOf, firstLeadOf, leadChangesOf, leaderOf, marginOf, type Burst, type LeadChange } from "./score.ts";
-import type { BattleEscape, BattleTrace } from "./sim.ts";
+import { noticeableClashes, type BattleEscape, type BattleTrace, type Clash } from "./sim.ts";
 
 export { H, W };
 
@@ -141,6 +141,8 @@ export type BattleStory = {
   /** the race is over (the final escape in the scene) at this time (s); Infinity when rings are left */
   overAt: number;
   zoom: Float32Array;
+  /** the ball-to-ball hits that get a flash */
+  hits: Clash[];
   /** per scene frame: index into `captions`, -1 for none */
   captionAt: Int16Array;
   captions: Caption[];
@@ -192,6 +194,7 @@ export function storyOf(trace: BattleTrace, sceneFrames: number, fps = trace.par
     emptied,
     overAt,
     zoom: battleZoom(trace, sceneFrames),
+    hits: noticeableClashes(trace.clashes),
     captionAt: new Int16Array(sceneFrames + 1).fill(-1),
     captions: [],
   };
@@ -511,12 +514,12 @@ function drawSparks(ctx: CanvasRenderingContext2D, trace: BattleTrace, t: number
   ctx.restore();
 }
 
-/** A soft white flash where two balls hit each other. */
-function drawClashes(ctx: CanvasRenderingContext2D, trace: BattleTrace, t: number, z: number): void {
+/** A soft white flash where two balls hit each other (real hits only: see noticeableClashes). */
+function drawClashes(ctx: CanvasRenderingContext2D, hits: readonly Clash[], t: number, z: number): void {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  for (let i = trace.clashes.length - 1; i >= 0; i--) {
-    const c = trace.clashes[i];
+  for (let i = hits.length - 1; i >= 0; i--) {
+    const c = hits[i];
     if (c.t > t) continue;
     const age = t - c.t;
     if (age > 0.4) break;
@@ -702,7 +705,7 @@ export function paintRingBattle(ctx: CanvasRenderingContext2D, trace: BattleTrac
   drawDust(ctx, trace, FIELD_PALETTE, inner, c, t, z);
   drawInnerRing(ctx, trace, FIELD_PALETTE, inner, c, t, flash, z);
   drawBounceGlints(ctx, trace, FIELD_PALETTE, t, z);
-  drawClashes(ctx, trace, t, z);
+  drawClashes(ctx, story.hits, t, z);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 
   // rings left, dim, in the middle of the field (the series' counter, smaller: the race is on the scoreboard)

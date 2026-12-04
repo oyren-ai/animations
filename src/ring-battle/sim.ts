@@ -260,6 +260,25 @@ export function simulateBattle(
   return { seed, params: p, phi, omega, bx, by, inner, coll, bounces, escapes, clashes };
 }
 
+/** A ball-to-ball contact counts as a hit worth a flash and a knock from this closing speed (px/s)... */
+export const HIT_MIN_SPEED = 150;
+/** ...and the same two balls get at most one every this many seconds (balls pressed together by a closing ring touch every sub-step). */
+export const HIT_MIN_GAP = 0.25;
+
+/** The ball-to-ball contacts shown and heard: real hits, not two balls resting against each other. */
+export function noticeableClashes(clashes: readonly Clash[], minSpeed = HIT_MIN_SPEED, minGap = HIT_MIN_GAP): Clash[] {
+  const last = new Map<string, number>();
+  const out: Clash[] = [];
+  for (const c of clashes) {
+    if (c.speed < minSpeed) continue;
+    const key = `${c.a}-${c.b}`;
+    if (c.t - (last.get(key) ?? -Infinity) < minGap) continue;
+    last.set(key, c.t);
+    out.push(c);
+  }
+  return out;
+}
+
 /**
  * The run is chaotic, so a last-bit difference in Math.* between Node and the render browser would grow into a
  * different run. The trace is simulated ONCE in Node, saved as JSON, and the browser only reads it: picture,

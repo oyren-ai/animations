@@ -4,7 +4,7 @@
  *   ball) it reaches full volume within 12 ms and eases back over 0.6 s. Once the last ring has broken no ball is
  *   inside anything, so the music plays at full volume to the end of the last chord;
  * - a soft tap for every bounce, a quiet chime for escapes (a clear one when a ball starts a burst, a soft shimmer
- *   inside it), a low soft knock when two balls collide and a small bell when the lead changes, all on the major
+ *   inside it), a low soft knock when two balls hit each other (noticeableClashes) and a small bell when the lead changes, all on the major
  *   pentatonic of the track's key so they sit inside the music;
  * - one look-ahead limiter on the final mix (peaks at -1.5 dBFS).
  */
@@ -13,7 +13,7 @@ import { bounceMidiIn, CHIME_MIN_GAP, chimeMidiIn, loudnessOf, musicGain, pentaM
 import type { Pcm } from "../ring-escape-3/pcm.ts";
 import { encodeStereoPcm16WavBytes } from "../shared/wav.ts";
 import { burstsOf, leadChangesOf } from "./score.ts";
-import type { BattleTrace } from "./sim.ts";
+import { noticeableClashes, type BattleTrace } from "./sim.ts";
 
 export { SR };
 
@@ -30,7 +30,7 @@ export function addBattleSounds(buf: Stereo, trace: BattleTrace, sceneSec: numbe
     if (b.t >= sceneSec) break;
     addTap(buf, b.t, midiHz(bounceMidiIn(b.x, b.y, b.kind, basePc)), TAP_AMP[b.kind], clampPan(b.x / 300));
   }
-  for (const c of trace.clashes) {
+  for (const c of noticeableClashes(trace.clashes)) {
     if (c.t >= sceneSec) break;
     addTap(buf, c.t, midiHz(pentaMidiIn(-5, basePc)), 0.07 * Math.min(1, c.speed / 1200), clampPan(c.x / 300));
   }

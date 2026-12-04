@@ -28,7 +28,7 @@ import {
   scoresAt,
 } from "./score.ts";
 import { battleParams } from "./setup.ts";
-import { battleFromJson, battleToJson, simulateBattle, startOf, type BattleEscape, type BattleParams, type BattleTrace } from "./sim.ts";
+import { battleFromJson, battleToJson, noticeableClashes, simulateBattle, startOf, type BattleEscape, type BattleParams, type BattleTrace } from "./sim.ts";
 import { battleSheetMoments, captionOf } from "../../scripts/ring-battle.ts";
 
 const FPS = 30;
@@ -137,6 +137,25 @@ test("physics: two balls that meet bounce off each other (elastic, speeds kept)"
   const ghost = simulateBattle({ ...p, collide: false }, 3, 6, { start: head });
   assert.equal(ghost.clashes.length, 0);
   assert.ok(ghost.bx[0][6] > 0, "without collisions they pass through each other");
+});
+
+test("only real hits get a flash and a knock: two balls pressed together by a closing ring do not strobe", () => {
+  const pressed = Array.from({ length: 400 }, (_, i) => ({ t: 37 + i / 1920, a: 1, b: 2, x: 0, y: 0, speed: 40 + (i % 4) * 30 }));
+  const hard = [
+    { t: 37.1, a: 1, b: 2, x: 0, y: 0, speed: 900 },
+    { t: 37.2, a: 1, b: 2, x: 0, y: 0, speed: 900 },
+    { t: 37.5, a: 1, b: 2, x: 0, y: 0, speed: 900 },
+    { t: 37.21, a: 0, b: 1, x: 0, y: 0, speed: 700 },
+  ];
+  const hits = noticeableClashes([...pressed, ...hard].sort((p, q) => p.t - q.t));
+  assert.deepEqual(
+    hits.map((h) => [h.t, h.a, h.b]),
+    [
+      [37.1, 1, 2],
+      [37.21, 0, 1],
+      [37.5, 1, 2],
+    ],
+  );
 });
 
 test("crediting: the escape goes to the ball that slips through the gap", () => {
