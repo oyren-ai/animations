@@ -10,6 +10,13 @@ import {
   waveTones,
 } from "../src/audio.ts";
 import { auditTrace, simulate, STYLES } from "../src/ball-drop/sim.ts";
+import {
+  BIRTHDAY_FPS,
+  BIRTHDAY_ID,
+  BIRTHDAY_SLUG,
+  getBirthdayTrace,
+  synthesizeBirthdayAudio,
+} from "../src/birthday/index.ts";
 import { CODE_REEL_COMPOSITIONS } from "../src/code-reels/index.ts";
 import { COMEBACK_COMPOSITIONS, simulateComeback, synthesizeComebackWav } from "../src/comebacks/index.ts";
 import { COUNTRY_MAPS } from "../src/country-maps/fourier.ts";
@@ -245,6 +252,29 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+if (matches(BIRTHDAY_ID, BIRTHDAY_SLUG)) {
+  const trace = getBirthdayTrace();
+  const audio = synthesizeBirthdayAudio(trace);
+  const audioDigest = writeWav(BIRTHDAY_SLUG, audio.wav);
+  results.push({
+    id: BIRTHDAY_ID,
+    seed: trace.seed,
+    fps: BIRTHDAY_FPS,
+    frames: trace.totalFrames,
+    rooms: trace.totalRooms,
+    median: trace.finalMedian,
+    le23: trace.finalLe23,
+    mean: Number(trace.finalMean.toFixed(2)),
+    maxN: trace.finalMax,
+    channels: 2,
+    sampleRate: 48000,
+    audioDigest,
+  });
+  console.log(
+    `${BIRTHDAY_ID}: median=${trace.finalMedian}, <=23=${trace.finalLe23}/${trace.totalRooms} (${((trace.finalLe23 * 100) / trace.totalRooms).toFixed(2)}%), max=${trace.finalMax}; ${trace.totalFrames} frames (${(trace.totalFrames / BIRTHDAY_FPS).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS, rms=${audio.rmsDb.toFixed(2)}dBFS`,
+  );
 }
 
 if (onlyFilter) {
