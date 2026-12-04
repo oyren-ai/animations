@@ -536,61 +536,59 @@ function paintLabels(ctx: CanvasRenderingContext2D, story: RaceStory, field: Rac
   const ordered = [...views].sort((a, b) => (a.r === leader ? -1 : b.r === leader ? 1 : b.y - a.y));
   for (const v of ordered) {
     const racer = field.racers[v.r];
-    const isLeader = v.r === leader;
+    const place = story.place[v.r];
+    const done = place > 0 && t >= story.finishT[v.r];
+    const isLeader = v.r === leader && !done;
     const fs = isLeader ? 40 : 34;
-    ctx.font = `800 ${fs}px ${FONT}`;
-    const name = racer.name;
-    const w = ctx.measureText(name).width + (isLeader ? 40 : 0);
-    const h = fs + 8;
+    // once over the line the name becomes a place pill: "1st Go"
+    const text = done ? `${ordinal(place)} ${racer.name}` : racer.name;
+    ctx.font = `${done ? 900 : 800} ${fs}px ${FONT}`;
+    const tw = ctx.measureText(text).width;
+    const w = tw + (isLeader ? 40 : done ? 36 : 0);
+    const h = fs + (done ? 18 : 8);
     const tries = [-(BALL_R + 10 + h / 2), BALL_R + 12 + h / 2, -(BALL_R + 14 + h * 1.5), BALL_R + 16 + h * 1.5];
     let ly = v.y + tries[0];
-    let lx = Math.max(COURSE_L + w / 2 + 6, Math.min(COURSE_R - w / 2 - 6, v.x));
+    const lx = Math.max(COURSE_L + w / 2 + 6, Math.min(COURSE_R - w / 2 - 6, v.x));
     for (const dy of tries) {
-      const b = { x0: lx - w / 2, y0: v.y + dy - h / 2, x1: lx + w / 2, y1: v.y + dy + h / 2 };
-      if (!overlaps(b)) {
+      const box = { x0: lx - w / 2, y0: v.y + dy - h / 2, x1: lx + w / 2, y1: v.y + dy + h / 2 };
+      if (!overlaps(box)) {
         ly = v.y + dy;
         break;
       }
     }
     placed.push({ x0: lx - w / 2, y0: ly - h / 2, x1: lx + w / 2, y1: ly + h / 2 });
+    if (done) {
+      const pop = easeOutBack((t - story.finishT[v.r]) / 0.3);
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.scale(pop, pop);
+      ctx.fillStyle = place === 1 ? C.lime : "rgba(3, 7, 11, 0.9)";
+      roundRect(ctx, -w / 2, -h / 2, w, h, h / 2);
+      ctx.fill();
+      ctx.strokeStyle = place === 1 ? C.lime : racer.color;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = place === 1 ? "#03080a" : racer.color;
+      ctx.fillText(text, 0, 2);
+      ctx.restore();
+      continue;
+    }
     const textX = lx + (isLeader ? 20 : 0);
     ctx.lineJoin = "round";
     ctx.lineWidth = 8;
     ctx.strokeStyle = "rgba(3, 7, 11, 0.88)";
-    ctx.strokeText(name, textX, ly);
+    ctx.strokeText(text, textX, ly);
     ctx.fillStyle = racer.color;
-    ctx.fillText(name, textX, ly);
+    ctx.fillText(text, textX, ly);
     if (isLeader) {
-      const tw = ctx.measureText(name).width;
       ctx.fillStyle = C.lime;
       ctx.strokeStyle = "rgba(3, 7, 11, 0.88)";
       ctx.lineWidth = 6;
       const kx = textX - tw / 2 - 22;
-      ctx.save();
       ctx.beginPath();
       crown(ctx, kx, ly - 2, 14);
       ctx.stroke();
       crown(ctx, kx, ly - 2, 14);
-      ctx.restore();
-    }
-    // place badge once over the line
-    const place = story.place[v.r];
-    if (place > 0 && t >= story.finishT[v.r]) {
-      const age = t - story.finishT[v.r];
-      const pop = easeOutBack(age / 0.3);
-      const label = ordinal(place);
-      ctx.font = `900 ${place === 1 ? 36 : 32}px ${FONT}`;
-      const bw = ctx.measureText(label).width + 28;
-      const bh = place === 1 ? 50 : 44;
-      ctx.save();
-      ctx.translate(v.x, v.y);
-      ctx.scale(pop, pop);
-      ctx.fillStyle = place === 1 ? C.lime : "rgba(244, 247, 250, 0.95)";
-      roundRect(ctx, -bw / 2, -bh / 2, bw, bh, bh / 2);
-      ctx.fill();
-      ctx.fillStyle = "#03080a";
-      ctx.fillText(label, 0, 2);
-      ctx.restore();
     }
   }
   ctx.restore();
@@ -614,26 +612,61 @@ function paintTopShade(ctx: CanvasRenderingContext2D, h: number): void {
   ctx.fillRect(0, FRAME_H - 260, FRAME_W, 260);
 }
 
-function paintHook(ctx: CanvasRenderingContext2D, field: RaceField, alpha: number): void {
+/** The question stays on screen the whole race, in the same place and size. */
+function paintQuestion(ctx: CanvasRenderingContext2D, field: RaceField): void {
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = C.ink;
+  fitFont(ctx, hookLine(field), 900, 64, 980);
+  ctx.fillText(hookLine(field), FRAME_W / 2, 196);
+  ctx.restore();
+}
+
+/** Second line of the hook, until the race has a clear leader. */
+function paintHook(ctx: CanvasRenderingContext2D, alpha: number): void {
   if (alpha <= 0) return;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = C.ink;
-  fitFont(ctx, hookLine(field), 900, 76, 980);
-  ctx.fillText(hookLine(field), FRAME_W / 2, 246);
   ctx.fillStyle = C.lime;
-  fitFont(ctx, "pick yours now.", 900, 76, 980);
-  ctx.fillText("pick yours now.", FRAME_W / 2, 336);
+  fitFont(ctx, "pick yours now.", 900, 64, 980);
+  ctx.fillText("pick yours now.", FRAME_W / 2, 276);
   ctx.restore();
 }
 
+/** "LABEL value" with a small-caps label and a bright number, anchored left or right. */
+function counter(ctx: CanvasRenderingContext2D, label: string, value: string, x: number, y: number, align: "left" | "right"): void {
+  ctx.save();
+  ctx.textBaseline = "middle";
+  ctx.font = `800 30px ${FONT}`;
+  const lw = ctx.measureText(label).width;
+  ctx.font = `800 36px ${FONT}`;
+  const vw = ctx.measureText(value).width;
+  const x0 = align === "left" ? x : x - (lw + 12 + vw);
+  ctx.textAlign = "left";
+  ctx.font = `800 30px ${FONT}`;
+  ctx.fillStyle = C.muted;
+  ctx.fillText(label, x0, y + 1);
+  ctx.font = `800 36px ${FONT}`;
+  ctx.fillStyle = C.ink;
+  ctx.fillText(value, x0 + lw + 12, y);
+  ctx.restore();
+}
+
+/**
+ * The header once the race has a leader (under the question line): live counters (race clock and lead
+ * changes, both frozen when the winner crosses), the leader's name and the theme now playing.
+ */
 function paintLeaderHeader(ctx: CanvasRenderingContext2D, story: RaceStory, field: RaceField, t: number, alpha: number): void {
   if (alpha <= 0) return;
   const leader = leaderAt(story.lead, t);
   if (leader < 0) return;
   const racer = field.racers[leader];
+  const winT = story.winner >= 0 ? story.finishT[story.winner] : Infinity;
+  const tc = Math.min(t, winT);
+  const changes = story.lead.changes.filter((c) => c.t <= tc).length;
   const last = [...story.lead.changes].reverse().find((c) => c.t <= t);
   const since = last ? t - last.t : Infinity;
   const fresh = since < 1.3;
@@ -642,27 +675,25 @@ function paintLeaderHeader(ctx: CanvasRenderingContext2D, story: RaceStory, fiel
   ctx.globalAlpha = alpha;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `800 32px ${FONT}`;
-  ctx.fillStyle = fresh ? C.lime : C.muted;
-  spacedText(ctx, fresh ? "NEW LEADER" : "LEADING", FRAME_W / 2, 206, 6);
+  counter(ctx, "RACE", `${tc.toFixed(1)} s`, COURSE_L + 24, 266, "left");
+  counter(ctx, "LEAD CHANGES", String(changes), COURSE_R - 24, 266, "right");
   ctx.save();
-  ctx.translate(FRAME_W / 2, 270);
+  ctx.translate(FRAME_W / 2, 338);
   ctx.scale(pop, pop);
-  ctx.font = `900 78px ${FONT}`;
+  ctx.font = `900 74px ${FONT}`;
   ctx.shadowColor = rgba(racer.color, 0.55);
   ctx.shadowBlur = fresh ? 30 : 16;
   ctx.fillStyle = racer.color;
-  ctx.fillText(racer.name, 0, 0);
+  ctx.fillText(racer.name, 18, 0);
   const nw = ctx.measureText(racer.name).width;
   ctx.shadowBlur = 0;
   ctx.fillStyle = C.lime;
-  crown(ctx, -nw / 2 - 40, -4, 22);
+  crown(ctx, 18 - nw / 2 - 40, -4, 22);
   ctx.restore();
-  ctx.font = `600 32px ${FONT}`;
-  ctx.fillStyle = "rgba(244, 247, 250, 0.82)";
-  const theme = `♪ ${racer.theme.short}`;
+  ctx.fillStyle = "rgba(244, 247, 250, 0.85)";
+  const theme = `\u266A ${racer.theme.short}`;
   fitFont(ctx, theme, 600, 32, 900);
-  ctx.fillText(theme, FRAME_W / 2, 334);
+  ctx.fillText(theme, FRAME_W / 2, 402);
   ctx.restore();
 }
 
@@ -780,7 +811,7 @@ function paintLeadCallout(ctx: CanvasRenderingContext2D, story: RaceStory, field
   const px = fitFont(ctx, text, 800, 40, 860);
   ctx.font = `800 ${px}px ${FONT}`;
   const w = ctx.measureText(text).width + 64;
-  const y = 412 + (1 - easeOut(age / 0.2)) * -14;
+  const y = 476 + (1 - easeOut(age / 0.2)) * -14;
   ctx.fillStyle = "rgba(3, 7, 11, 0.88)";
   roundRect(ctx, FRAME_W / 2 - w / 2, y - 34, w, 68, 34);
   ctx.fill();
@@ -833,16 +864,16 @@ function paintWinnerBanner(ctx: CanvasRenderingContext2D, story: RaceStory, fiel
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "rgba(3, 7, 11, 0.8)";
-  roundRect(ctx, 90, 380, 900, 330, 40);
+  roundRect(ctx, 90, 440, 900, 330, 40);
   ctx.fill();
   ctx.strokeStyle = rgba(racer.color, 0.9);
   ctx.lineWidth = 4;
   ctx.stroke();
   ctx.font = `900 42px ${FONT}`;
   ctx.fillStyle = C.lime;
-  spacedText(ctx, "WINNER", FRAME_W / 2, 448, 12);
+  spacedText(ctx, "WINNER", FRAME_W / 2, 508, 12);
   ctx.save();
-  ctx.translate(FRAME_W / 2, 548);
+  ctx.translate(FRAME_W / 2, 608);
   ctx.scale(pop, pop);
   ctx.shadowColor = rgba(racer.color, 0.7);
   ctx.shadowBlur = 40;
@@ -853,7 +884,7 @@ function paintWinnerBanner(ctx: CanvasRenderingContext2D, story: RaceStory, fiel
   ctx.font = `700 40px ${FONT}`;
   ctx.fillStyle = C.ink;
   const second = field.racers[story.order[1]];
-  ctx.fillText(`by ${story.margin.toFixed(2)} s over ${second.name}`, FRAME_W / 2, 650);
+  ctx.fillText(`by ${story.margin.toFixed(2)} s over ${second.name}`, FRAME_W / 2, 710);
   ctx.restore();
 }
 
@@ -926,7 +957,7 @@ function paintResults(ctx: CanvasRenderingContext2D, story: RaceStory, field: Ra
     const a = easeOut(tail / 10);
     ctx.globalAlpha = appear * a;
     ctx.textAlign = "center";
-    ctx.fillStyle = C.ink;
+    ctx.fillStyle = C.lime;
     ctx.font = `900 58px ${FONT}`;
     ctx.fillText("just physics, pure luck", FRAME_W / 2, row0 + story.order.length * rowH + 30);
     ctx.fillStyle = C.muted;
@@ -968,12 +999,18 @@ export function paintBallRace(ctx: CanvasRenderingContext2D, story: RaceStory, f
   paintWalls(ctx);
   paintLabels(ctx, story, field, views, leader, t);
 
-  paintTopShade(ctx, 470);
+  paintTopShade(ctx, 560);
   // the hook stays until the race has a clear leader, then the leader header takes over
   const hookEnd = Math.max(0.6, story.lead.first?.t ?? 0.6);
-  paintHook(ctx, field, 1 - clamp01((tRaw - hookEnd) / 0.25));
+  paintQuestion(ctx, field);
+  paintHook(ctx, 1 - clamp01((tRaw - hookEnd) / 0.25));
   paintLeaderHeader(ctx, story, field, t, clamp01((tRaw - hookEnd - 0.1) / 0.25));
-  paintMiniMap(ctx, story, field, t, camY, leader);
+  if (f < story.resultsFrame + 10) {
+    ctx.save();
+    ctx.globalAlpha = 1 - clamp01((f - story.resultsFrame) / 10);
+    paintMiniMap(ctx, story, field, t, camY, leader);
+    ctx.restore();
+  }
   paintCountdown(ctx, f, story.releaseFrame);
   paintLeadCallout(ctx, story, field, t);
   paintWinnerBanner(ctx, story, field, t, f);
