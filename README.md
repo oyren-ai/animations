@@ -150,9 +150,11 @@ Every composition renders at `1080 × 1920` and `60 fps` with deterministic loca
 Render it (the recordings stay outside the repository; their folders are passed in, each file is checked against the SHA-1 in `racers.ts`):
 
 ```bash
-pnpm ball-race search --from 1 --count 3000
-pnpm ball-race render --music <folder>[,<folder>] --out out/ball-race
+pnpm ball-race search --from 1 --count 3000            # list seeds that pass every rule
+pnpm ball-race render --music <folder>[,<folder>] --out out/ball-race   # BALL_RACE_SEED, or --seed <n|search>
 ```
+
+The render command writes the upload copy, a 540p preview, a contact sheet, a cover and `ball-race-measurements.txt` (lead changes, the music plan, loudness, crossfade levels and A/V sync).
 
 ### Code Reels (`Code-Reels`)
 
