@@ -4,7 +4,7 @@
  *   pnpm ball-race search [--from 1] [--count 3000] [--want 10]
  *       simulates seeds in order and lists those that pass every race rule (src/ball-race/race.ts)
  *   pnpm ball-race render --music <dir>[,<dir>...] --out <dir> [--seed n|search] [--stills 0,60,900] [--no-render]
- *       [--concurrency 2]
+ *       [--concurrency 2] [--reuse-picture]
  *       1. simulates the seed (BALL_RACE_SEED unless --seed; "search" takes the first passing seed from 1)
  *          and checks the race rules again
  *       2. writes the recorded race to public/generated/ball-race/<slug>/trace.json
@@ -56,7 +56,7 @@ const PREVIEW_MAX_MB = 6;
 const THEME_LUFS = -17;
 const FINALE_LUFS = -15;
 const MASTER_LUFS = -14.5;
-const CEILING = 0.84; // -1.5 dBFS
+const CEILING = 0.81; // -1.8 dBFS, inter-sample peaks included
 
 class Fail extends Error {}
 
@@ -82,7 +82,7 @@ function search(argv: readonly string[]): number[] {
   const passed: number[] = [];
   let found = 0;
   let tried = 0;
-  const t0 = Date.now();
+  const t0 = performance.now();
   for (let seed = from; seed < from + count && found < want; seed++) {
     tried++;
     // cheap first pass: the rules that only need the first two finishers
@@ -97,7 +97,7 @@ function search(argv: readonly string[]): number[] {
     const names = full.order.map((r) => BALL_RACE_FIELD.racers[r].name).join(" > ");
     log(`PASS seed ${seed}: race ${full.raceSeconds.toFixed(2)} s, margin ${full.margin.toFixed(3)} s, spread ${full.spread.toFixed(1)} s, lead changes at ${lc}; ${names}`);
   }
-  log(`searched ${tried} seeds from ${from} in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${found} passed`);
+  log(`searched ${tried} seeds from ${from} in ${((performance.now() - t0) / 1000).toFixed(0)} s: ${found} passed`);
   return passed;
 }
 
@@ -460,15 +460,21 @@ async function render(argv: readonly string[]): Promise<void> {
 
   if (doRender) {
     // 4. picture (muted), then the mix muxed by ffmpeg
-    const video = join(work, "video.mp4");
-    const t0 = Date.now();
-    const r = spawnSync(remotion, ["render", "src/index.ts", COMPOSITION, video, `--props=${props}`, "--muted", "--codec=h264", "--crf=14", `--concurrency=${concurrency}`, "--log=error"], {
-      cwd: root,
-      stdio: "inherit",
-      env: process.env,
-    });
-    if (r.status !== 0) throw new Fail(`remotion render exited with ${r.status}`);
-    log(`rendered ${story.totalFrames} frames in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    // the muted picture is kept per seed and length; --reuse-picture skips the render when only the sound
+    // changed (the caller vouches that the painter did not)
+    const video = join(work, `picture-${seed}-${story.totalFrames}.mp4`);
+    if (argv.includes("--reuse-picture") && existsSync(video)) {
+      log(`reusing the rendered picture ${basename(video)}`);
+    } else {
+      const t0 = performance.now();
+      const r = spawnSync(remotion, ["render", "src/index.ts", COMPOSITION, video, `--props=${props}`, "--muted", "--codec=h264", "--crf=14", `--concurrency=${concurrency}`, "--log=error"], {
+        cwd: root,
+        stdio: "inherit",
+        env: process.env,
+      });
+      if (r.status !== 0) throw new Fail(`remotion render exited with ${r.status}`);
+      log(`rendered ${story.totalFrames} frames in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+    }
     const name = "ball-race-languages";
     const seconds = story.totalFrames / RACE_FPS;
     const master = join(work, `${name}-master.mp4`);
@@ -490,7 +496,6 @@ async function render(argv: readonly string[]): Promise<void> {
     }
     if (mb(upload) >= UPLOAD_MAX_MB) throw new Fail(`upload copy is ${mb(upload).toFixed(1)} MB`);
     if (mb(preview) >= PREVIEW_MAX_MB) throw new Fail(`preview is ${mb(preview).toFixed(1)} MB`);
-    rmSync(video, { force: true });
   }
   writeFileSync(join(out, "ball-race-measurements.txt"), report.join("\n") + "\n");
   console.log(report.join("\n"));
