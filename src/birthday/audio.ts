@@ -194,7 +194,7 @@ export function synthesizeBirthdayAudio(trace: BirthdayTrace): CodeReelAudioResu
     addBellPing(buf, matchSec + k * 0.045, matchChord[k], 0.14, spreadPan, 0.62);
   }
   addWarmPulse(buf, matchSec, 98.0, 0.18, 0.55); // G2 cushion as bar 16 drops into histogram
-  addWarmPadChord(buf, matchSec + 0.12, [196.0, 293.66, 392.0, 493.88], 0.11, 2.7);
+  addWarmPadChord(buf, matchSec + 0.12, [196.0, 293.66, 392.0, 493.88], 0.12, 3.35);
 
   // 4. Fast Bridge (Rooms 2..15, 7 frames each = ~4 rooms/s)
   addGearFlourish(buf, SLOW_END_FRAME, 0);
@@ -301,7 +301,7 @@ export function synthesizeBirthdayAudio(trace: BirthdayTrace): CodeReelAudioResu
   }
   addWarmPulse(buf, cardSec, 98.0, 0.2, 0.85);
   // Warm gentle sustained pad through CTA and into the end-card cosine fade-out
-  addWarmPadChord(buf, cardSec + 0.1, [196.0, 293.66, 392.0, 493.88, 587.33], 0.15, 7.2);
+  addWarmPadChord(buf, cardSec + 0.1, [196.0, 293.66, 392.0, 493.88, 587.33], 0.15, 8.4);
 
   // Gentle master warmth boost (~+2.2 dB) before soft-clip & ceiling normalization
   for (let i = 0; i < buf.totalSamples; i++) {

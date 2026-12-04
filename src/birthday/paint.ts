@@ -269,22 +269,11 @@ function paintRoom1Stage(ctx: CanvasRenderingContext2D, room: RoomRecord, view: 
   let matchBx = 0;
   let matchBy = 0;
 
-  // Draw empty ghost slots during intro / filling so the room feels structured
-  for (let i = 0; i < totalSlots; i++) {
+  const drawRoom1Tile = (i: number): void => {
     const col = i % cols;
     const row = Math.floor(i / cols);
     const tx = gridLeft + col * (tileW + colGap);
     const ty = gridTop + row * (tileH + rowGap);
-
-    if (i >= view.visiblePeopleCount) {
-      drawRoundedRect(ctx, tx, ty, tileW, tileH, 16);
-      ctx.fillStyle = "rgba(15, 27, 42, 0.34)";
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = "rgba(148, 174, 198, 0.11)";
-      ctx.stroke();
-      continue;
-    }
 
     const isMatched = view.showingMatch && (i === room.matchA || i === room.matchB);
     const isFresh = !view.showingMatch && i === view.visiblePeopleCount - 1;
@@ -300,15 +289,6 @@ function paintRoom1Stage(ctx: CanvasRenderingContext2D, room: RoomRecord, view: 
     const avCx = tx + avRadius + 14;
     const avCy = ty + tileH * 0.5;
 
-    if (i === room.matchA) {
-      matchAx = avCx;
-      matchAy = avCy;
-    }
-    if (i === room.matchB) {
-      matchBx = avCx;
-      matchBy = avCy;
-    }
-
     ctx.save();
     ctx.globalAlpha = dimAlpha;
     ctx.translate(tx + tileW / 2, ty + tileH / 2);
@@ -318,7 +298,7 @@ function paintRoom1Stage(ctx: CanvasRenderingContext2D, room: RoomRecord, view: 
     // Person tile surface
     drawRoundedRect(ctx, tx, ty, tileW, tileH, 16);
     ctx.fillStyle = isMatched
-      ? "rgba(28, 52, 20, 0.94)"
+      ? "rgba(24, 48, 18, 0.96)"
       : isNear
         ? "rgba(54, 40, 14, 0.86)"
         : isFresh
@@ -361,6 +341,61 @@ function paintRoom1Stage(ctx: CanvasRenderingContext2D, room: RoomRecord, view: 
     ctx.fillText(bdayStr, textX, ty + tileH * 0.69);
 
     ctx.restore();
+  };
+
+  // Pass 1: empty ghost slots + all non-matched tiles
+  for (let i = 0; i < totalSlots; i++) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const tx = gridLeft + col * (tileW + colGap);
+    const ty = gridTop + row * (tileH + rowGap);
+
+    if (i >= view.visiblePeopleCount) {
+      drawRoundedRect(ctx, tx, ty, tileW, tileH, 16);
+      ctx.fillStyle = "rgba(15, 27, 42, 0.34)";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(148, 174, 198, 0.11)";
+      ctx.stroke();
+      continue;
+    }
+
+    const isMatched = view.showingMatch && (i === room.matchA || i === room.matchB);
+    if (isMatched) {
+      const cxTile = tx + tileW * 0.5;
+      const cyTile = ty + tileH * 0.5;
+      if (i === room.matchA) {
+        matchAx = cxTile;
+        matchAy = cyTile;
+      } else {
+        matchBx = cxTile;
+        matchBy = cyTile;
+      }
+      continue;
+    }
+    drawRoom1Tile(i);
+  }
+
+  // Pass 2: glowing match ribbon arc cleanly UNDER the two highlighted tiles
+  if (view.showingMatch && matchAx > 0 && matchBx > 0) {
+    drawMatchArc(ctx, matchAx, matchAy, matchBx, matchBy, easeOutCubic(view.matchProgress), x + w / 2);
+  }
+
+  // Pass 3: draw the two celebrating matched tiles cleanly ON TOP so faces & dates are 100% crisp
+  if (view.showingMatch) {
+    if (room.matchA < view.visiblePeopleCount) drawRoom1Tile(room.matchA);
+    if (room.matchB < view.visiblePeopleCount) drawRoom1Tile(room.matchB);
+    const sp = clamp01(view.matchProgress);
+    const twinkle = 0.72 + 0.28 * Math.sin(view.frame * 0.35);
+    const avR = Math.min(31, tileH * 0.34);
+    for (const idx of [room.matchA, room.matchB]) {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const tx = gridLeft + col * (tileW + colGap);
+      const ty = gridTop + row * (tileH + rowGap);
+      drawSparkle(ctx, tx + 10, ty + 8, 11 * sp, BP_COLORS.lime, twinkle);
+      drawSparkle(ctx, tx + avR * 2 + 16, ty + 10, 9 * sp, BP_COLORS.gold, twinkle);
+    }
   }
 
   // Intro prompt overlay when room is still empty (frames 0..23)
@@ -377,17 +412,6 @@ function paintRoom1Stage(ctx: CanvasRenderingContext2D, room: RoomRecord, view: 
     ctx.font = `700 34px ${CR_FONT}`;
     ctx.fillStyle = BP_COLORS.ink;
     ctx.fillText("filling room #1 one by one...", cx, cy + 1);
-  }
-
-  // Glowing match ribbon arc & festive sparkles connecting the two matching people
-  if (view.showingMatch && matchAx > 0 && matchBx > 0) {
-    drawMatchArc(ctx, matchAx, matchAy - 10, matchBx, matchBy - 10, easeOutCubic(view.matchProgress));
-    const sp = clamp01(view.matchProgress);
-    const twinkle = 0.72 + 0.28 * Math.sin(view.frame * 0.35);
-    drawSparkle(ctx, matchAx - 36, matchAy - 30, 12 * sp, BP_COLORS.lime, twinkle);
-    drawSparkle(ctx, matchAx + 32, matchAy - 36, 9 * sp, BP_COLORS.gold, twinkle);
-    drawSparkle(ctx, matchBx - 34, matchBy - 34, 11 * sp, BP_COLORS.gold, twinkle);
-    drawSparkle(ctx, matchBx + 34, matchBy - 28, 13 * sp, BP_COLORS.lime, twinkle);
   }
 
   ctx.restore();
@@ -446,6 +470,7 @@ function paintLiveRoomMonitor(ctx: CanvasRenderingContext2D, trace: BirthdayTrac
   let matchBx = 0;
   let matchBy = 0;
 
+  // Pass 1: draw non-matched crowd silhouettes, recording matched pair coordinates
   for (let i = 0; i < n; i++) {
     const col = i % cols;
     const row = Math.floor(i / cols);
@@ -458,17 +483,28 @@ function paintLiveRoomMonitor(ctx: CanvasRenderingContext2D, trace: BirthdayTrac
     if (i === room.matchA) {
       matchAx = cx;
       matchAy = cy;
+      continue;
     }
     if (i === room.matchB) {
       matchBx = cx;
       matchBy = cy;
+      continue;
     }
 
-    drawMiniFlatPerson(ctx, cx, cy, isMatched ? iconSize * 1.14 : iconSize, i + room.roomNumber * 7, isMatched);
+    drawMiniFlatPerson(ctx, cx, cy, iconSize, i + room.roomNumber * 7, false);
   }
 
+  // Pass 2: draw glowing arc UNDER the two celebrating matched icons (bows sideways if stacked vertically)
   if (matchAx > 0 && matchBx > 0) {
-    drawMatchArc(ctx, matchAx, matchAy - iconSize * 0.25, matchBx, matchBy - iconSize * 0.25, 0.92);
+    drawMatchArc(ctx, matchAx, matchAy, matchBx, matchBy, 0.94, x + w / 2);
+  }
+
+  // Pass 3: draw the two matched twins ON TOP so their glowing badges & party hats stay 100% crisp
+  if (matchAx > 0) {
+    drawMiniFlatPerson(ctx, matchAx, matchAy, iconSize * 1.14, room.matchA + room.roomNumber * 7, true);
+  }
+  if (matchBx > 0) {
+    drawMiniFlatPerson(ctx, matchBx, matchBy, iconSize * 1.14, room.matchB + room.roomNumber * 7, true);
   }
 
   // Recent Rooms Tape at the bottom of Card 1
@@ -741,12 +777,12 @@ function paintHistogramCard(
     ctx.fillText("50% MARK: —", x + w - 28, headerY);
   }
 
-  // Plot geometry (dedicated flag lane at y+60..y+104, bars at y+112..y+374)
+  // Plot geometry (dedicated flag lane at y+60..y+102, generous gap above bars at y+122..y+372)
   const plotLeft = x + 28;
   const plotRight = x + w - 28;
   const plotW = plotRight - plotLeft;
-  const flagLaneY = y + 84;
-  const plotTop = y + 114;
+  const flagLaneY = y + 82;
+  const plotTop = y + 124;
   const plotBottom = y + 372;
   const plotH = plotBottom - plotTop;
 
@@ -778,7 +814,7 @@ function paintHistogramCard(
     for (let k = HIST_MIN; k <= HIST_MAX; k++) {
       if (counts[k] > maxCount) maxCount = counts[k];
     }
-    const yScaleMax = Math.max(3, maxCount * 1.1);
+    const yScaleMax = Math.max(3, maxCount * 1.18);
 
     // Subtle shaded half-area tint under the <= 50% region
     const markerX = Math.max(plotLeft, Math.min(plotRight, binCenterX(view.markerPeoplePos)));
@@ -994,9 +1030,9 @@ function paintPayoffCard(ctx: CanvasRenderingContext2D, trace: BirthdayTrace, re
 
   // 365-Day Reality Scale Bar (23 vs 83 vs 183 out of 365)
   const barCardX = x + 42;
-  const barCardY = y + 462;
+  const barCardY = y + 456;
   const barCardW = w - 84;
-  const barCardH = 224;
+  const barCardH = 236;
   drawRoundedRect(ctx, barCardX, barCardY, barCardW, barCardH, 22);
   ctx.fillStyle = "rgba(13, 24, 37, 0.92)";
   ctx.fill();
@@ -1006,11 +1042,11 @@ function paintPayoffCard(ctx: CanvasRenderingContext2D, trace: BirthdayTrace, re
 
   ctx.font = `700 30px ${CR_FONT}`;
   ctx.fillStyle = BP_COLORS.muted;
-  ctx.fillText("OUT OF 365 DAYS IN A YEAR", cx, barCardY + 38);
+  ctx.fillText("OUT OF 365 DAYS IN A YEAR", cx, barCardY + 32);
 
   const trackX = barCardX + 34;
   const trackW = barCardW - 68;
-  const trackY = barCardY + 86;
+  const trackY = barCardY + 104;
   const trackH = 44;
 
   // Background 365-day track
@@ -1027,8 +1063,15 @@ function paintPayoffCard(ctx: CanvasRenderingContext2D, trace: BirthdayTrace, re
 
   // All 10,000 rooms range (0..83) in soft cyan
   drawRoundedRect(ctx, trackX, trackY, Math.max(12, xMax - trackX), trackH, 14);
-  ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
+  ctx.fillStyle = "rgba(56, 189, 248, 0.36)";
   ctx.fill();
+
+  // Crisp cyan tick & "max 83" label cleanly above the cyan bar end
+  ctx.fillStyle = BP_COLORS.cyan;
+  ctx.fillRect(xMax - 2, trackY - 10, 4, trackH + 10);
+  ctx.textAlign = "center";
+  ctx.font = `700 30px ${CR_FONT}`;
+  ctx.fillText(`max ${trace.finalMax}`, xMax, trackY - 28);
 
   // First 50% range (0..23) in electric lime
   drawRoundedRect(ctx, trackX, trackY, Math.max(12, x23 - trackX), trackH, 14);
@@ -1114,10 +1157,11 @@ function paintPayoffCard(ctx: CanvasRenderingContext2D, trace: BirthdayTrace, re
   ctx.strokeStyle = "rgba(200, 255, 0, 0.34)";
   ctx.stroke();
 
-  // Pair of celebrating flat avatars on the left of the intuition headline
+  // Pair of celebrating flat avatars linked by a tiny sparkle on the left of the intuition headline
+  drawSparkle(ctx, barCardX + 127, whyY + 46, 10, BP_COLORS.lime, 0.92);
   drawFlatPersonAvatar(ctx, {
     cx: barCardX + 86,
-    cy: whyY + 86,
+    cy: whyY + 90,
     radius: 34,
     styleSeed: 6,
     mood: "matched",
@@ -1125,7 +1169,7 @@ function paintPayoffCard(ctx: CanvasRenderingContext2D, trace: BirthdayTrace, re
   });
   drawFlatPersonAvatar(ctx, {
     cx: barCardX + 168,
-    cy: whyY + 86,
+    cy: whyY + 90,
     radius: 34,
     styleSeed: 16,
     mood: "matched",

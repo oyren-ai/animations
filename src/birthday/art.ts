@@ -389,11 +389,23 @@ export function drawMatchArc(
   bx: number,
   by: number,
   progress: number,
+  bowCenterX = 540,
 ): void {
   const p = clamp01(progress);
   if (p <= 0.01) return;
-  const mx = (ax + bx) / 2;
-  const my = Math.min(ay, by) - Math.max(38, Math.hypot(bx - ax, by - ay) * 0.24);
+
+  const dx = bx - ax;
+  const dy = by - ay;
+  const dist = Math.hypot(dx, dy);
+  let mx = (ax + bx) / 2;
+  let my = Math.min(ay, by) - Math.max(38, dist * 0.24);
+
+  // If the two matching people share a column, bow gracefully sideways toward room center
+  if (Math.abs(dx) < 48) {
+    const sideDir = ax > bowCenterX ? -1 : 1;
+    mx = (ax + bx) / 2 + sideDir * Math.max(58, dist * 0.55);
+    my = (ay + by) / 2;
+  }
 
   ctx.save();
   ctx.lineCap = "round";
@@ -402,8 +414,8 @@ export function drawMatchArc(
   ctx.beginPath();
   ctx.moveTo(ax, ay);
   ctx.quadraticCurveTo(mx, my, bx, by);
-  ctx.strokeStyle = `rgba(200, 255, 0, ${(0.34 * p).toFixed(3)})`;
-  ctx.lineWidth = 12;
+  ctx.strokeStyle = `rgba(200, 255, 0, ${(0.36 * p).toFixed(3)})`;
+  ctx.lineWidth = 13;
   ctx.stroke();
 
   // Crisp bright lime-gold core
@@ -418,16 +430,5 @@ export function drawMatchArc(
   ctx.globalAlpha = p;
   ctx.lineWidth = 4.5;
   ctx.stroke();
-
-  // Twin endpoint dots
-  for (const [px, py] of [
-    [ax, ay],
-    [bx, by],
-  ]) {
-    ctx.beginPath();
-    ctx.arc(px, py, 6.5, 0, Math.PI * 2);
-    ctx.fillStyle = BP_COLORS.lime;
-    ctx.fill();
-  }
   ctx.restore();
 }
