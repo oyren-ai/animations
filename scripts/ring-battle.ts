@@ -89,10 +89,13 @@ export function battleSheetMoments(trace: BattleTrace, take: TakeCues, s: Battle
   return pts;
 }
 
-/** The cover: the moment of the last lead change in the last third (the photo finish), else just before the final escape. */
+/**
+ * The cover: just before the last lead change in the last third, while the chaser is closing in (the scores are
+ * close and nothing gives the winner away); with no late lead change, just before the final escape.
+ */
 export function coverMoment(take: TakeCues, s: BattleScore): number {
   const late = s.leadChanges.filter((l) => l.t >= lastThirdStart(take));
-  const t = late.length ? late[late.length - 1].t + 0.1 : s.lastEscape - 0.3;
+  const t = late.length ? late[late.length - 1].t - 0.12 : s.lastEscape - 0.3;
   return Math.max(0, Math.min(s.lastEscape - 0.05, t));
 }
 
@@ -254,7 +257,8 @@ async function main(): Promise<void> {
     const t0 = Date.now();
     const r = spawnSync(
       join(root, "node_modules/.bin/remotion"),
-      ["render", "src/index.ts", RING_BATTLE_ID, video, `--props=${propsFile}`, "--muted", "--codec=h264", "--crf=18", `--concurrency=${args.concurrency}`, "--log=error"],
+      // a generous load timeout: on a busy machine the trace and fonts can take longer than Remotion's default 30 s
+      ["render", "src/index.ts", RING_BATTLE_ID, video, `--props=${propsFile}`, "--muted", "--codec=h264", "--crf=18", `--concurrency=${args.concurrency}`, "--timeout=180000", "--log=error"],
       { cwd: root, stdio: "inherit", env: process.env },
     );
     if (r.status !== 0) throw new Fail(`remotion render exited with ${r.status}`);
