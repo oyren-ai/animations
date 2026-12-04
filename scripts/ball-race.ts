@@ -18,7 +18,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCourse } from "../src/ball-race/course.ts";
@@ -281,6 +281,7 @@ function encodeToSize(src: string, mixWav: string, out: string, work: string, se
   const v = ["-c:v", "libx264", "-preset", "medium", "-b:v", `${videoKbps}k`, "-maxrate", `${Math.round(videoKbps * 1.6)}k`, "-bufsize", `${videoKbps * 3}k`, ...BT709, "-passlogfile", pass];
   ffmpeg(["-v", "error", "-y", "-i", src, ...vf, "-an", ...v, "-pass", "1", "-f", "null", "-"]);
   ffmpeg(["-v", "error", "-y", "-i", src, "-i", mixWav, "-map", "0:v:0", "-map", "1:a:0", ...vf, ...v, "-pass", "2", "-c:a", "aac", "-b:a", `${audioKbps}k`, "-shortest", "-movflags", "+faststart", out]);
+  for (const f of readdirSync(work)) if (f.startsWith(basename(pass))) rmSync(join(work, f), { force: true });
 }
 
 function bestLag(a: StereoBuffer, ref: StereoBuffer, at: number, len: number, maxLag: number): { lag: number; corr: number } {
