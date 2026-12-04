@@ -1,6 +1,7 @@
 import { Composition, Folder } from "remotion";
 import { OYREN_END_CARD_FRAMES, OyrenRepoEndCardComposition } from "./brand/OyrenBrand.tsx";
 import { STYLES } from "./ball-drop/sim.ts";
+import { BALL_RACE_DEFAULTS, BALL_RACE_ID, BallRaceShell, ballRaceMetadata } from "./ball-race/BallRaceShell.tsx";
 import { CODE_REEL_COMPOSITIONS } from "./code-reels/index.ts";
 import { COMEBACK_COMPOSITIONS } from "./comebacks/index.ts";
 import { AnimationShell } from "./components/AnimationShell.tsx";
@@ -39,6 +40,19 @@ export function Root() {
 
   return (
     <>
+      <Folder name="Originals">
+        <Composition
+          id={BALL_RACE_ID}
+          component={BallRaceShell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={30}
+          durationInFrames={BALL_RACE_DEFAULTS.totalFrames}
+          defaultProps={BALL_RACE_DEFAULTS}
+          calculateMetadata={ballRaceMetadata}
+        />
+      </Folder>
+
       <Folder name="Code-Reels">
         {CODE_REEL_COMPOSITIONS.map((reel) => (
           <Composition
