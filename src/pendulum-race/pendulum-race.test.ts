@@ -14,6 +14,7 @@ import {
   RK4_DT,
   SPLIT_REMINDER_TEXT,
   TOTAL_FRAMES,
+  detSinCos,
   simulateDoublePendulumRace,
   synthesizeDoublePendulumAudio,
 } from "./index.ts";
@@ -74,9 +75,21 @@ test("pendulums move in unison at first, split apart in chaos, and produce a cle
   }
 });
 
-test("simulation is strictly deterministic across repeated runs", () => {
+test("pure IEEE-754 detSinCos matches Math.sin/Math.cos to < 1e-15 across [-500, 500]", () => {
+  for (let i = -5000; i <= 5000; i++) {
+    const x = i * 0.1;
+    const [s, c] = detSinCos(x);
+    assert.ok(Math.abs(s - Math.sin(x)) < 1e-15, `sin error at x=${x}`);
+    assert.ok(Math.abs(c - Math.cos(x)) < 1e-15, `cos error at x=${x}`);
+  }
+});
+
+test("simulation is strictly deterministic across repeated runs and reproduces exact photo finish", () => {
   const again = simulateDoublePendulumRace();
   assert.deepEqual(again.finalCounts, trace.finalCounts);
+  assert.deepEqual(trace.finalCounts, [16, 13, 15]);
+  assert.equal(trace.winnerIndex, 0);
+  assert.equal(trace.firstFlip.competitorIndex, 2);
   assert.equal(again.splitFrame, trace.splitFrame);
   assert.equal(again.firstFlip.competitorIndex, trace.firstFlip.competitorIndex);
   assert.equal(again.firstFlip.crestTime, trace.firstFlip.crestTime);

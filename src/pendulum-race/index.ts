@@ -25,6 +25,7 @@ export {
   TOTAL_FRAMES,
   computeDerivatives,
   computeTotalEnergy,
+  detSinCos,
   getDoublePendulumTrace,
   simulateDoublePendulumRace,
   stepRk4InPlace,

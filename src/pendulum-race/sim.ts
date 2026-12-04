@@ -55,6 +55,53 @@ export const SPLIT_TIP_DIST_THRESHOLD_M = 0.35; // ~74 px on 1080x1920 stage
 export const DEG_TO_RAD = Math.PI / 180;
 export const RAD_TO_DEG = 180 / Math.PI;
 
+// Pure IEEE-754 Cody-Waite range reduction constants for pi/2 (bit-exact across all JS engines).
+const INV_PI_2 = 2 / Math.PI;
+const PI_2_A = 1.5707963267341256; // 0x3ff921fb54400000
+const PI_2_B = 6.077100506506192e-11; // 0x3dd0b4611a600000
+const PI_2_C = -2.0222662487959506e-21;
+
+/**
+ * Pure IEEE-754 binary64 deterministic [sin(x), cos(x)] accurate to <= 1 ULP (~2.2e-16).
+ * Using pure `+ - * /` guarantees bit-identical RK4 trajectories in Node (audio synthesis)
+ * and Chromium (video rendering), preventing chaotic 1-ULP libm drift between V8 versions.
+ */
+export function detSinCos(x: number): [number, number] {
+  const k = Math.round(x * INV_PI_2);
+  const u = x - k * PI_2_A - k * PI_2_B - k * PI_2_C;
+  const u2 = u * u;
+  const s =
+    u *
+    (1 +
+      u2 *
+        (-1 / 6 +
+          u2 *
+            (1 / 120 +
+              u2 *
+                (-1 / 5040 +
+                  u2 *
+                    (1 / 362880 +
+                      u2 * (-1 / 39916800 + u2 * (1 / 6227020800 + u2 * (-1 / 1307674368000))))))));
+  const c =
+    1 +
+    u2 *
+      (-1 / 2 +
+        u2 *
+          (1 / 24 +
+            u2 *
+              (-1 / 720 +
+                u2 *
+                  (1 / 40320 +
+                    u2 *
+                      (-1 / 3628800 +
+                        u2 * (1 / 479001600 + u2 * (-1 / 87178291200 + u2 * (1 / 20922789888000))))))));
+  const q = ((k % 4) + 4) % 4;
+  if (q === 0) return [s, c];
+  if (q === 1) return [c, -s];
+  if (q === 2) return [-s, -c];
+  return [-c, s];
+}
+
 export interface PendulumCompetitor {
   readonly index: 0 | 1 | 2;
   readonly id: "cyan" | "gold" | "pink";
@@ -206,13 +253,15 @@ export function computeDerivatives(
   w2: number,
 ): [number, number, number, number] {
   const delta = t1 - t2;
-  const sinD = Math.sin(delta);
-  const cosD = Math.cos(delta);
-  const denom = 2 * MASS_1 + MASS_2 - MASS_2 * Math.cos(2 * delta);
+  const [sinD, cosD] = detSinCos(delta);
+  const [sinT1, cosT1] = detSinCos(t1);
+  const [sinT1Minus2T2] = detSinCos(t1 - 2 * t2);
+  const [, cos2D] = detSinCos(2 * delta);
+  const denom = 2 * MASS_1 + MASS_2 - MASS_2 * cos2D;
 
   const dw1 =
-    (-GRAVITY * (2 * MASS_1 + MASS_2) * Math.sin(t1) -
-      MASS_2 * GRAVITY * Math.sin(t1 - 2 * t2) -
+    (-GRAVITY * (2 * MASS_1 + MASS_2) * sinT1 -
+      MASS_2 * GRAVITY * sinT1Minus2T2 -
       2 * sinD * MASS_2 * (w2 * w2 * LENGTH_2 + w1 * w1 * LENGTH_1 * cosD)) /
     (LENGTH_1 * denom);
 
@@ -220,7 +269,7 @@ export function computeDerivatives(
     (2 *
       sinD *
       (w1 * w1 * LENGTH_1 * (MASS_1 + MASS_2) +
-        GRAVITY * (MASS_1 + MASS_2) * Math.cos(t1) +
+        GRAVITY * (MASS_1 + MASS_2) * cosT1 +
         w2 * w2 * LENGTH_2 * MASS_2 * cosD)) /
     (LENGTH_2 * denom);
 
@@ -259,16 +308,19 @@ export function stepRk4InPlace(s: DoublePendulumState, dt: number): void {
 
 /** Total mechanical energy E = T + V (Joules) for verifying conservation. */
 export function computeTotalEnergy(s: Readonly<DoublePendulumState>): number {
+  const [, cosD] = detSinCos(s.t1 - s.t2);
+  const [, cosT1] = detSinCos(s.t1);
+  const [, cosT2] = detSinCos(s.t2);
   const kinetic =
     0.5 * MASS_1 * LENGTH_1 * LENGTH_1 * s.w1 * s.w1 +
     0.5 *
       MASS_2 *
       (LENGTH_1 * LENGTH_1 * s.w1 * s.w1 +
         LENGTH_2 * LENGTH_2 * s.w2 * s.w2 +
-        2 * LENGTH_1 * LENGTH_2 * s.w1 * s.w2 * Math.cos(s.t1 - s.t2));
+        2 * LENGTH_1 * LENGTH_2 * s.w1 * s.w2 * cosD);
   const potential =
-    -(MASS_1 + MASS_2) * GRAVITY * LENGTH_1 * Math.cos(s.t1) -
-    MASS_2 * GRAVITY * LENGTH_2 * Math.cos(s.t2);
+    -(MASS_1 + MASS_2) * GRAVITY * LENGTH_1 * cosT1 -
+    MASS_2 * GRAVITY * LENGTH_2 * cosT2;
   return kinetic + potential;
 }
 
@@ -324,10 +376,12 @@ function simulateCompetitor(competitor: PendulumCompetitor): PendulumRunData {
     const t = step * RK4_DT;
 
     if (step % TRAIL_SUBSTEP_STRIDE === 0) {
-      const px1 = LENGTH_1 * Math.sin(state.t1);
-      const py1 = LENGTH_1 * Math.cos(state.t1);
-      const px2 = px1 + LENGTH_2 * Math.sin(state.t2);
-      const py2 = py1 + LENGTH_2 * Math.cos(state.t2);
+      const [s1, c1] = detSinCos(state.t1);
+      const [s2, c2] = detSinCos(state.t2);
+      const px1 = LENGTH_1 * s1;
+      const py1 = LENGTH_1 * c1;
+      const px2 = px1 + LENGTH_2 * s2;
+      const py2 = py1 + LENGTH_2 * c2;
 
       trailX2[trailCursor] = px2;
       trailY2[trailCursor] = py2;
@@ -355,8 +409,10 @@ function simulateCompetitor(competitor: PendulumCompetitor): PendulumRunData {
       if (rel2 >= Math.PI || rel2 <= -Math.PI) {
         pendingCrestTime = t;
         pendingDir = rel2 >= Math.PI ? 1 : -1;
-        pendingCrestX2 = LENGTH_1 * Math.sin(state.t1) + LENGTH_2 * Math.sin(state.t2);
-        pendingCrestY2 = LENGTH_1 * Math.cos(state.t1) + LENGTH_2 * Math.cos(state.t2);
+        const [s1, c1] = detSinCos(state.t1);
+        const [s2, c2] = detSinCos(state.t2);
+        pendingCrestX2 = LENGTH_1 * s1 + LENGTH_2 * s2;
+        pendingCrestY2 = LENGTH_1 * c1 + LENGTH_2 * c2;
         pendingCrestW2 = state.w2;
       }
     } else {

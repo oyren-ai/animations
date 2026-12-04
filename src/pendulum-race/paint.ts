@@ -310,12 +310,11 @@ function paintPendulumTrail(
   const tx = run.trailX2;
   const ty = run.trailY2;
 
-  const segments = 24;
+  const segments = 28;
   const ptsPerSeg = Math.max(2, Math.ceil(totalPts / segments));
 
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
   for (let s = 0; s < segments; s++) {
@@ -328,6 +327,9 @@ function paintPendulumTrail(
     const fade = u * u;
     if (fade * alphaScale < 0.008) continue;
 
+    // Butt caps on interior chunks prevent additive double-brightening dots at seams!
+    ctx.lineCap = i1 >= endIdx ? "round" : "butt";
+
     ctx.beginPath();
     ctx.moveTo(pivotX + tx[i0] * armPx, pivotY + ty[i0] * armPx);
     for (let i = i0 + 1; i <= i1; i++) {
@@ -335,21 +337,21 @@ function paintPendulumTrail(
     }
 
     // Pass 1: Wide soft neon outer aura
-    ctx.strokeStyle = `rgba(${comp.rgb}, ${(0.15 * fade * u * alphaScale).toFixed(3)})`;
-    ctx.lineWidth = 3 + 17 * fade;
+    ctx.strokeStyle = `rgba(${comp.rgb}, ${(0.16 * fade * u * alphaScale).toFixed(3)})`;
+    ctx.lineWidth = 3 + 18 * fade;
     ctx.stroke();
 
     // Pass 2: Saturated luminous core ribbon
-    ctx.strokeStyle = `rgba(${comp.rgb}, ${(0.68 * fade * alphaScale).toFixed(3)})`;
+    ctx.strokeStyle = `rgba(${comp.rgb}, ${(0.7 * fade * alphaScale).toFixed(3)})`;
     ctx.lineWidth = 1.6 + 6.8 * Math.pow(u, 1.5);
     ctx.stroke();
 
     // Pass 3: Bright incandescent center filament near the tip
-    if (u > 0.38) {
-      const hot = (u - 0.38) / 0.62;
+    if (u > 0.36) {
+      const hot = (u - 0.36) / 0.64;
       ctx.strokeStyle = comp.coreColor;
-      ctx.globalAlpha = 0.72 * hot * hot * alphaScale;
-      ctx.lineWidth = 0.9 + 2.4 * hot;
+      ctx.globalAlpha = 0.74 * hot * hot * alphaScale;
+      ctx.lineWidth = 0.9 + 2.5 * hot;
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
@@ -438,6 +440,35 @@ function paintPendulumBody(
   ctx.globalAlpha = 0.94 * alphaScale;
   ctx.fill();
 
+  ctx.restore();
+}
+
+/** During unison (0..4.2s), show a sleek 3-color orbital halo ring around the stacked bobs so all 3 colors are visible from frame 0. */
+function paintSyncedTriColorHalo(
+  ctx: CanvasRenderingContext2D,
+  trace: DoublePendulumTrace,
+  simFrame: number,
+  syncStrength: number,
+): void {
+  if (syncStrength <= 0.01) return;
+  const run = trace.runs[1]; // middle pendulum (Gold) sits at exact center of the 0.001° triplet
+  const { pivotX, pivotY, armPx } = PENDULUM_LAYOUT;
+  const bx = pivotX + run.x2[simFrame] * armPx;
+  const by = pivotY + run.y2[simFrame] * armPx;
+  const ringR = 23;
+  const step = (Math.PI * 2) / 3;
+  const baseAngle = -Math.PI / 2 + simFrame * 0.02;
+
+  ctx.save();
+  ctx.globalAlpha = 0.92 * syncStrength;
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(bx, by, ringR, baseAngle + i * step + 0.14, baseAngle + (i + 1) * step - 0.14);
+    ctx.strokeStyle = COMPETITORS[i].color;
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -550,29 +581,29 @@ function paintArenaOverlays(
   const first = trace.firstFlip;
   const firstElapsed = simTime - first.crestTime;
   if (!isFinished && firstElapsed >= 0 && firstElapsed <= 3.3) {
-    const enter = easeOutCubic(firstElapsed / 0.25);
-    const exit = 1 - smoothstep(2.75, 3.3, firstElapsed);
+    const enter = easeOutCubic(firstElapsed / 0.12);
+    const exit = 1 - smoothstep(2.8, 3.3, firstElapsed);
     const alpha = enter * exit;
     const comp = COMPETITORS[first.competitorIndex];
 
-    const bw = 540;
+    const bw = 560;
     const bh = 68;
-    const by = arenaY + arenaH - bh - 22;
+    const by = arenaY + arenaH - bh - 20;
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(centerX, by + bh / 2 + (1 - enter) * 14);
+    ctx.translate(centerX, by + bh / 2 + (1 - enter) * 12);
     drawRoundedRect(ctx, -bw / 2, -bh / 2, bw, bh, 20);
-    ctx.fillStyle = "rgba(6, 12, 20, 0.92)";
+    ctx.fillStyle = "rgba(4, 9, 16, 0.97)";
     ctx.fill();
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.8;
     ctx.strokeStyle = comp.color;
     ctx.stroke();
 
     ctx.font = `900 34px ${CR_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = comp.coreColor;
+    ctx.fillStyle = "#ffffff";
     ctx.fillText(`★ ${comp.name} FLIPS FIRST · ${first.crestTime.toFixed(1)}s`, 0, 1);
     ctx.restore();
   }
@@ -886,18 +917,21 @@ function paintScoreboard(
     let badgeColor = "#94a3b8";
 
     if (isFinished) {
+      const rankLabel = finalRank === 2 ? "2ND" : "3RD";
+      const isTiedForSecond =
+        finalRank > 1 && trace.finalCounts[trace.ranking[1]] === trace.finalCounts[trace.ranking[2]];
       if (isOverallWinner) {
         badgeText = "WINNER";
         badgeFill = comp.color;
         badgeStroke = comp.color;
         badgeColor = "#03070b";
       } else if (isFirstWinner) {
-        badgeText = "★ 1ST FLIP";
+        badgeText = isTiedForSecond ? "★ 1ST FLIP" : `${rankLabel} · ★ 1ST`;
         badgeFill = `rgba(${comp.rgb}, 0.22)`;
         badgeStroke = comp.color;
         badgeColor = comp.coreColor;
       } else {
-        badgeText = finalRank === 2 ? "2ND PLACE" : "3RD PLACE";
+        badgeText = isTiedForSecond ? "TIED 2ND" : `${rankLabel} PLACE`;
         badgeFill = "rgba(15, 25, 38, 0.85)";
         badgeStroke = "rgba(148, 163, 184, 0.35)";
         badgeColor = "#cbd5e1";
@@ -993,6 +1027,8 @@ export function paintDoublePendulumRace(
     const bodyAlpha = isFinished ? (idx === trace.winnerIndex ? 1.0 : 0.42) : 1.0;
     paintPendulumBody(ctx, trace, idx, simFrame, bodyAlpha, isSyncedCluster);
   }
+  const syncStrength = 1 - smoothstep(0.015, 0.08, trace.frameMaxTipSpreadM[simFrame]);
+  paintSyncedTriColorHalo(ctx, trace, simFrame, syncStrength);
 
   // 3) Central pivot hub on top of arm origins
   paintPivotHub(ctx);

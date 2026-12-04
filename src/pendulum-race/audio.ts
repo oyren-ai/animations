@@ -160,7 +160,7 @@ function addAmbientBed(buf: StereoCanvas, trace: DoublePendulumTrace): void {
 
     const fadeIn = smoothstep(0, 0.65, t);
     const chaosWarmth = 0.78 + 0.22 * smoothstep(tSplit - 0.5, tSplit + 2.5, t);
-    const baseEnv = fadeIn * chaosWarmth * motionLift * 0.22;
+    const baseEnv = fadeIn * chaosWarmth * motionLift * 0.31;
 
     let l = 0;
     let r = 0;
@@ -176,7 +176,7 @@ function addAmbientBed(buf: StereoCanvas, trace: DoublePendulumTrace): void {
 
     // Lush harmonic bloom under the 40.0s winner reveal (faded out by OyrenBrandLayer on end card)
     if (t >= tFinish - 0.05) {
-      const resEnv = smoothstep(tFinish, tFinish + 0.55, t) * 0.28;
+      const resEnv = smoothstep(tFinish, tFinish + 0.55, t) * 0.38;
       for (let v = 0; v < resolveVoices.length; v++) {
         const [hz, w] = resolveVoices[v];
         const sig =
@@ -203,14 +203,14 @@ export function synthesizeDoublePendulumAudio(trace: DoublePendulumTrace): CodeR
   for (let i = 0; i < trace.unisonNadirTimes.length; i++) {
     const t = trace.unisonNadirTimes[i];
     const deg = i % 2 === 0 ? 0 : 2; // gentle alternating D4 / F#4 clockwork breath
-    addFlipTone(buf, 1, t, pentatonicHz(deg) * 0.5, 0.11, 0, 0.22);
+    addFlipTone(buf, 1, t, pentatonicHz(deg) * 0.5, 0.16, 0, 0.26);
   }
 
   // 3) Prism split shimmer right as the 3 trails peel apart
   const tSplit = trace.splitTime;
-  addBellPing(buf, tSplit, pentatonicHz(5), 0.12, -0.45, 0.45); // D5 left
-  addBellPing(buf, tSplit + 0.075, pentatonicHz(7), 0.13, 0.0, 0.5); // F#5 center
-  addBellPing(buf, tSplit + 0.15, pentatonicHz(8), 0.14, 0.45, 0.58); // A5 right
+  addBellPing(buf, tSplit, pentatonicHz(5), 0.17, -0.45, 0.48); // D5 left
+  addBellPing(buf, tSplit + 0.075, pentatonicHz(7), 0.18, 0.0, 0.52); // F#5 center
+  addBellPing(buf, tSplit + 0.15, pentatonicHz(8), 0.19, 0.45, 0.6); // A5 right
 
   // 4) Pleasant musical tone on EVERY real full flip over the top!
   // Distinct consonant ladders per competitor so overlapping flips form lush chords.
@@ -234,15 +234,15 @@ export function synthesizeDoublePendulumAudio(trace: DoublePendulumTrace): CodeR
       idx,
       ev.crestTime,
       freq,
-      (isFirst ? 0.26 : isLateSprint ? 0.21 : 0.18) * velBoost,
+      (isFirst ? 0.34 : isLateSprint ? 0.28 : 0.25) * velBoost,
       pan,
-      isFirst ? 0.58 : 0.34,
+      isFirst ? 0.62 : 0.38,
     );
 
     // Extra radiant crystalline sparkle on the FIRST FLIP milestone!
     if (isFirst) {
-      addBellPing(buf, ev.crestTime + 0.055, freq * 1.5, 0.14, clamp(pan * 0.7, -0.5, 0.5), 0.65);
-      addBellPing(buf, ev.crestTime + 0.115, freq * 2.0, 0.11, 0, 0.78);
+      addBellPing(buf, ev.crestTime + 0.055, freq * 1.5, 0.19, clamp(pan * 0.7, -0.5, 0.5), 0.68);
+      addBellPing(buf, ev.crestTime + 0.115, freq * 2.0, 0.15, 0, 0.82);
     }
   }
 
@@ -263,7 +263,7 @@ export function synthesizeDoublePendulumAudio(trace: DoublePendulumTrace): CodeR
   }
 
   // 7) Lush D-major-9 resolving chord right at 40.0 s finish!
-  addPayoffChord(buf, RACE_SECONDS, [293.665, 369.994, 440.0, 587.33, 659.255, 880.0], 0.34, 2.4);
+  addPayoffChord(buf, RACE_SECONDS, [293.665, 369.994, 440.0, 587.33, 659.255, 880.0], 0.44, 2.4);
 
   return finalizeCodeReelWav(buf);
 }
