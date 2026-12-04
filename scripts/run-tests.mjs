@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const rootDir = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 /** Recursively discover all `*.test.ts` files in deterministic sorted POSIX order. */
-export function discoverTestFiles(searchRoots = ["src", "scripts"]) {
+export function discoverTestFiles(searchRoots = ["src", "scripts", "studio"]) {
   const found = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

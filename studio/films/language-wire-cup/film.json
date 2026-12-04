@@ -1,0 +1,13 @@
+{
+  "slug": "language-wire-cup",
+  "id": "LanguageWireCup",
+  "kind": "languages",
+  "seed": 6,
+  "title": "The last language",
+  "hook": [
+    "Which language",
+    "survives the cut?"
+  ],
+  "remix": "Give your language a rematch.",
+  "caption": "Rust, Python and TypeScript have the same rules and fourteen wires apiece. Who hangs on when the last wires go? This is a physics game. Change the seed in Oyren to race again."
+}

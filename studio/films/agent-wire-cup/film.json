@@ -1,0 +1,13 @@
+{
+  "slug": "agent-wire-cup",
+  "id": "AgentWireCup",
+  "kind": "coding",
+  "seed": 35,
+  "title": "Last agent attached",
+  "hook": [
+    "Which coding agent",
+    "keeps its last wire?"
+  ],
+  "remix": "Wire it up with another coding agent.",
+  "caption": "Claude Code, Codex and Qwen Code enter with 14 wires each. A rim hit earns a wire. An opponent can cut it. Pick yours before the first snap. Remix seed 35 in Oyren."
+}

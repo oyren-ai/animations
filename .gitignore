@@ -16,3 +16,6 @@ public/generated/
 .env.*
 !.env.example
 .DS_Store
+
+# Curated review movies are deliverables; intermediate renders stay in out/.
+!studio/review/*.mp4

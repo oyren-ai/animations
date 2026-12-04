@@ -7,11 +7,17 @@
 <h1 align="center">animations</h1>
 
 <p align="center">
-  <strong>74 deterministic 1080 × 1920 · 60 fps code-driven animations</strong> built with TypeScript, Canvas 2D, WebGL2 shaders, and synthesized 48 kHz audio.<br />
+  <strong>79 code-driven animations and Blender-assisted reels</strong> from Oyren, built with TypeScript, Canvas 2D, WebGL2, 3D scene assets, and original sound.<br />
   Open the repo in an <a href="https://oyren.ai/workspaces?product=development&repo=https://github.com/oyren-ai/animations">Oyren Codespace</a>, tweak the equations, scrub any frame in Remotion Studio, and render a fresh 60 fps MP4.
 </p>
 
 ---
+
+## Make a reel
+
+[Watch the review cuts](studio/review/) · [Choose an animation family and follow the production recipe](studio/README.md) · [Browse the Remotion compositions](#the-compositions-grouped-in-remotion-studio)
+
+The film studio collects each new reel’s source, caption and remix instructions in one place. From the repo root, run `python3 studio/render.py --list` to see which films you can rebuild.
 
 ## Featured reels (with live executing code)
 
@@ -80,7 +86,7 @@ pnpm render VortexSpiralBowl out/vortex-preview.mp4 --scale=0.5
 pnpm still AlgoRaceMaze out/frame.jpg --frame=600 --scale=0.5
 ~~~
 
-Output goes in `out/`; generated WAV files and manifests go in `public/generated/` (both gitignored).
+The commands above write scratch renders to `out/` and generated assets to `public/generated/`. Both directories are gitignored. The film studio's reviewed MP4s live in the tracked [studio/review/](studio/review/) directory.
 
 ### Preview a hit composition without a browser
 
@@ -141,6 +147,10 @@ node --import tsx scripts/preview-hit.mjs overflow-arena 0,40,420,900,1180 out/o
 
 Every composition renders at `1080 × 1920` and `60 fps` with deterministic local audio (except `MapOfIndia`, which is a silent KaTeX explainer, and `AnimationsRepoShowcase`, which uses Speechify voiceover documented in [`docs/REPO-SHOWCASE.md`](docs/REPO-SHOWCASE.md)).
 
+### Animation studio
+
+`GateSwarm` runs a controlled swarm experiment. `MaterialDrop` compares three modeled rebounds. `FlagWireCup`, `AgentWireCup` and `LanguageWireCup` stage a seeded survival game on a Blender-made instrument. [Watch the review cuts and find each film’s source](studio/README.md#three-films-to-watch-and-remix).
+
 ### Code Reels (`Code-Reels`)
 
 | Composition ID | What happens | Good first remix |
@@ -189,6 +199,7 @@ Fifteen deterministic MIDI scenes in `src/midi/compositions.tsx` (`MidiBumblebee
 | File / Folder | Responsibility |
 | --- | --- |
 | `src/Root.tsx` | Grouped Remotion `<Folder>` composition registry |
+| [`studio/`](studio/README.md) | Film manifests, production recipe, shared Blender arena art, simulation families and finished review cuts |
 | `src/settings.ts` & `src/theme.ts` | Dimensions (`1080 × 1920`, `60 fps`), palette, typography, and easing |
 | `src/shared/prng.ts` | Canonical `mulberry32` seeded PRNG shared across all simulations & synths |
 | `src/shared/wav.ts` | Zero-`Buffer` mono & stereo PCM16 RIFF/WAVE encoders for Node and browser |
@@ -224,7 +235,7 @@ pnpm test code-reels
 pnpm test shared
 ~~~
 
-Tests automatically discover every `*.test.ts` file under `src/` and `scripts/`, covering seeded determinism, mass and area conservation, moving contacts, curved boundaries, safe text bounds, complex Fourier convergence, swarm invariants, MIDI parsing/synthesis, live code-card rendering, deterministic stereo WAV peaks, and end-card repository links.
+Tests automatically discover every `*.test.ts` file under `src/`, `scripts/` and `studio/`, covering seeded determinism, mass and area conservation, moving contacts, curved boundaries, safe text bounds, complex Fourier convergence, swarm invariants, MIDI parsing/synthesis, live code-card rendering, deterministic stereo WAV peaks, and end-card repository links.
 
 Always render and visually inspect frames (`pnpm still <Id> out/check.jpg --frame=...`) after changing layout or motion — a passing typecheck does not inspect pixels.
 

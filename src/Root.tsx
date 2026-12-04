@@ -1,3 +1,8 @@
+import { MaterialDrop, MATERIAL_TOTAL_FRAMES } from "../studio/material/index.ts";
+import { GateSwarm } from "../studio/swarm/scene.tsx";
+import { TOTAL_FRAMES as gateFrames } from "../studio/swarm/sim.ts";
+import { WireCup } from "../studio/WireCup.tsx";
+import { films, cupLength } from "../studio/wire-cups.ts";
 import { Composition, Folder } from "remotion";
 import { OYREN_END_CARD_FRAMES, OyrenRepoEndCardComposition } from "./brand/OyrenBrand.tsx";
 import { STYLES } from "./ball-drop/sim.ts";
@@ -39,6 +44,14 @@ export function Root() {
 
   return (
     <>
+      <Folder name="Physics-Experiments">
+        <Composition id="MaterialDrop" component={MaterialDrop} {...FRAME_SPEC} durationInFrames={MATERIAL_TOTAL_FRAMES} />
+        <Composition id="GateSwarm" component={GateSwarm} {...FRAME_SPEC} durationInFrames={gateFrames} />
+      </Folder>
+      <Folder name="Wire-Cup">
+        {films.map(film => <Composition key={film.id} id={film.id} component={WireCup}
+          {...FRAME_SPEC} durationInFrames={cupLength(film)} defaultProps={{slug:film.slug}} />)}
+      </Folder>
       <Folder name="Code-Reels">
         {CODE_REEL_COMPOSITIONS.map((reel) => (
           <Composition

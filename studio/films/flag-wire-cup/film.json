@@ -1,0 +1,13 @@
+{
+  "slug": "flag-wire-cup",
+  "id": "FlagWireCup",
+  "kind": "flags",
+  "seed": 16,
+  "title": "Last flag attached",
+  "hook": [
+    "Which flag",
+    "stays attached?"
+  ],
+  "remix": "Give your flag a rematch.",
+  "caption": "Japan, Brazil and France. Fourteen wires each. One stays attached. Pick a flag before the first one drops. Open the animation in Oyren and give them a rematch with a new seed."
+}

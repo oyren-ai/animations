@@ -1,5 +1,10 @@
+import { synthesizeMaterialDropWav } from "../studio/material/audio.ts";
+import { MATERIAL_TOTAL_FRAMES } from "../studio/material/sim.ts";
+import { buildWav as gateAudio, TOTAL_FRAMES as gateFrames } from "../studio/swarm/score.ts";
+import { films, cupLength } from "../studio/wire-cups.ts";
+import { wireScore } from "../studio/wire-score.ts";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   synthesize,
@@ -245,6 +250,23 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+if (matches("MaterialDrop", "material-drop")) {
+  const audioDigest = writeWav("material-drop", synthesizeMaterialDropWav());
+  results.push({ id: "MaterialDrop", frames: MATERIAL_TOTAL_FRAMES, audioDigest });
+}
+
+if (matches("GateSwarm", "gate-swarm")) {
+  const audioDigest = writeWav("gate-swarm", gateAudio());
+  results.push({ id: "GateSwarm", frames: gateFrames, audioDigest });
+}
+
+for (const film of films.filter((item) => matches(item.id, item.slug))) {
+  const bezel = new URL("../studio/arena/art/bezel.png", import.meta.url);
+  copyFileSync(bezel, new URL("../public/generated/wire-bezel.png", import.meta.url));
+  const audioDigest = writeWav(film.slug, wireScore(film));
+  results.push({ id: film.id, seed: film.seed, frames: cupLength(film), audioDigest });
 }
 
 if (onlyFilter) {
