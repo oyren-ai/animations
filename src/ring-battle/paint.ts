@@ -708,10 +708,12 @@ export function paintRingBattle(ctx: CanvasRenderingContext2D, trace: BattleTrac
   drawClashes(ctx, story.hits, t, z);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-  // rings left, dim, in the middle of the field (the series' counter, smaller: the race is on the scoreboard)
-  if (!hud.over) {
-    text(ctx, { text: formatInt(hud.left), size: 64 }, CX, FIELD_CY - 8, 800, "#ffffff", 0.5);
-    text(ctx, { text: "rings left", size: 30 }, CX, FIELD_CY + 42, 600, "#ffffff", 0.42);
+  // rings left, dim, in the middle of the field (the series' counter, smaller: the race is on the scoreboard); it fades
+  // in only as the name tags fade out, so the tags of balls passing the centre never sit on top of it
+  const counterIn = Math.min(1, Math.max(0, (t - (NAME_TAG_SECONDS - 0.6)) / 0.6));
+  if (!hud.over && counterIn > 0) {
+    text(ctx, { text: formatInt(hud.left), size: 64 }, CX, FIELD_CY - 8, 800, "#ffffff", 0.5 * counterIn);
+    text(ctx, { text: "rings left", size: 30 }, CX, FIELD_CY + 42, 600, "#ffffff", 0.42 * counterIn);
   }
 
   camera();
