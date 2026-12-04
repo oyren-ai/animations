@@ -13,6 +13,12 @@ import { auditTrace, simulate, STYLES } from "../src/ball-drop/sim.ts";
 import { CODE_REEL_COMPOSITIONS } from "../src/code-reels/index.ts";
 import { COMEBACK_COMPOSITIONS, simulateComeback, synthesizeComebackWav } from "../src/comebacks/index.ts";
 import { COUNTRY_MAPS } from "../src/country-maps/fourier.ts";
+import {
+  FOURIER_FPS,
+  PORTRAIT_META as FOURIER_PORTRAIT_META,
+  getFourierPortraitTrace,
+  synthesizeFourierPortraitAudio,
+} from "../src/fourier-portrait/index.ts";
 import { buildCombinedDropTimeline, DROP_STYLES, simulateDropArena } from "../src/drop-arenas/sim.ts";
 import { GPU_AUDIO_COMPOSITIONS, synthesizeGpuAudioSceneWav } from "../src/gpu-scenes/index.ts";
 import { HIT_COMPOSITIONS, synthesizeHitWav } from "../src/hits/index.ts";
@@ -245,6 +251,25 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+if (matches(FOURIER_PORTRAIT_META.id, FOURIER_PORTRAIT_META.slug)) {
+  const trace = getFourierPortraitTrace();
+  const audio = synthesizeFourierPortraitAudio(trace);
+  const audioDigest = writeWav(FOURIER_PORTRAIT_META.slug, audio.wav);
+  results.push({
+    id: FOURIER_PORTRAIT_META.id,
+    fps: FOURIER_FPS,
+    frames: trace.totalFrames,
+    circles: trace.model.modes.length,
+    matchPercent: Number(trace.stageCurves[trace.stageCurves.length - 1].matchPercent.toFixed(2)),
+    channels: 2,
+    sampleRate: 48000,
+    audioDigest,
+  });
+  console.log(
+    `${FOURIER_PORTRAIT_META.id}: ${trace.model.modes.length} epicycles (${trace.stageCurves[trace.stageCurves.length - 1].matchPercent.toFixed(2)}% match); ${trace.totalFrames} frames (${(trace.totalFrames / FOURIER_FPS).toFixed(2)}s @ ${FOURIER_FPS}fps); peak=${audio.peakDb.toFixed(2)}dBFS rms=${audio.rmsDb.toFixed(2)}dBFS`,
+  );
 }
 
 if (onlyFilter) {

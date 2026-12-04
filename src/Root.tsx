@@ -7,6 +7,7 @@ import { AnimationShell } from "./components/AnimationShell.tsx";
 import { CodeReelShell } from "./components/CodeReelShell.tsx";
 import { ComebackShell } from "./components/ComebackShell.tsx";
 import { FourierExplainerShell } from "./components/FourierExplainerShell.tsx";
+import { FourierPortraitShell } from "./components/FourierPortraitShell.tsx";
 import { GpuAudioSceneShell } from "./components/GpuAudioSceneShell.tsx";
 import { HitShell } from "./components/HitShell.tsx";
 import { PatateShell } from "./components/PatateShell.tsx";
@@ -16,6 +17,11 @@ import { SetPieceShell } from "./components/SetPieceShell.tsx";
 import { SwarmShell } from "./components/SwarmShell.tsx";
 import { EXPLAINER_FRAMES, EXPLAINER_SLUG } from "./country-maps/explainer.ts";
 import { COUNTRY_MAPS } from "./country-maps/fourier.ts";
+import {
+  FOURIER_FPS,
+  PORTRAIT_META as FOURIER_PORTRAIT_META,
+  TOTAL_FRAMES as FOURIER_PORTRAIT_TOTAL_FRAMES,
+} from "./fourier-portrait/index.ts";
 import { DROP_STYLES } from "./drop-arenas/sim.ts";
 import { GPU_AUDIO_COMPOSITIONS } from "./gpu-scenes/index.ts";
 import { HIT_COMPOSITIONS } from "./hits/index.ts";
@@ -39,6 +45,17 @@ export function Root() {
 
   return (
     <>
+      <Folder name="Originals">
+        <Composition
+          id={FOURIER_PORTRAIT_META.id}
+          component={FourierPortraitShell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={FOURIER_FPS}
+          durationInFrames={FOURIER_PORTRAIT_TOTAL_FRAMES}
+        />
+      </Folder>
+
       <Folder name="Code-Reels">
         {CODE_REEL_COMPOSITIONS.map((reel) => (
           <Composition
