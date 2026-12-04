@@ -141,6 +141,19 @@ node --import tsx scripts/preview-hit.mjs overflow-arena 0,40,420,900,1180 out/o
 
 Every composition renders at `1080 × 1920` and `60 fps` with deterministic local audio (except `MapOfIndia`, which is a silent KaTeX explainer, and `AnimationsRepoShowcase`, which uses Speechify voiceover documented in [`docs/REPO-SHOWCASE.md`](docs/REPO-SHOWCASE.md)).
 
+### Originals (`Originals`, 30 fps)
+
+| Composition ID | What happens | Good first remix |
+| --- | --- | --- |
+| `BallRaceLanguages` | *6 languages. 1 winner.* Six bouncy balls (Python, JavaScript, Rust, Go, Java, C++) race down a tall course of peg fields, spinners, bumpers, narrow gates, sticky goo, trampolines and a funnel. Real 2D rigid-body physics ([planck.js](https://github.com/piqnt/planck.js), MIT) simulated offline at 120 Hz; the camera follows only the leading ball, a mini-map shows the pack, and the music crossfades to each new leader's public-domain theme. The seed is chosen by search (`pnpm ball-race search`) against fixed rules; the race itself is never edited. | Swap `BALL_RACE_FIELD` in `src/ball-race/racers.ts` for countries or AI agents, or rebuild the course in `src/ball-race/course.ts`, then `pnpm ball-race search`. |
+
+Render it (the recordings stay outside the repository; their folders are passed in, each file is checked against the SHA-1 in `racers.ts`):
+
+```bash
+pnpm ball-race search --from 1 --count 3000
+pnpm ball-race render --music <folder>[,<folder>] --out out/ball-race
+```
+
 ### Code Reels (`Code-Reels`)
 
 | Composition ID | What happens | Good first remix |
