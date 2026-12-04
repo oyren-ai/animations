@@ -18,6 +18,13 @@ import { GPU_AUDIO_COMPOSITIONS, synthesizeGpuAudioSceneWav } from "../src/gpu-s
 import { HIT_COMPOSITIONS, synthesizeHitWav } from "../src/hits/index.ts";
 import { HIT_SEED } from "../src/hits/types.ts";
 import { buildCarpetLoomScore } from "../src/music-carpet/score.ts";
+import {
+  getMontyHallTrace,
+  MONTY_FPS,
+  MONTY_ID,
+  MONTY_SLUG,
+  synthesizeMontyHallAudio,
+} from "../src/monty-hall/index.ts";
 import { buildFireworkMountainKingScore } from "../src/music-fireworks/score.ts";
 import { buildRopeHarpScore } from "../src/music-rope-harp/score.ts";
 import { synthesizePieceWav } from "../src/music/synth.ts";
@@ -245,6 +252,27 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+if (matches(MONTY_ID, MONTY_SLUG)) {
+  const trace = getMontyHallTrace();
+  const audio = synthesizeMontyHallAudio(trace);
+  const audioDigest = writeWav(MONTY_SLUG, audio.wav);
+  results.push({
+    id: MONTY_ID,
+    seed: trace.seed,
+    fps: MONTY_FPS,
+    frames: trace.totalFrames,
+    games: trace.totalGames,
+    stayWins: trace.finalStayWins,
+    switchWins: trace.finalSwitchWins,
+    channels: 2,
+    sampleRate: 48000,
+    audioDigest,
+  });
+  console.log(
+    `${MONTY_ID}: stay=${trace.finalStayWins} (${((trace.finalStayWins * 100) / trace.totalGames).toFixed(2)}%), switch=${trace.finalSwitchWins} (${((trace.finalSwitchWins * 100) / trace.totalGames).toFixed(2)}%); ${trace.totalFrames} frames (${(trace.totalFrames / MONTY_FPS).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`,
+  );
 }
 
 if (onlyFilter) {

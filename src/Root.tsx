@@ -9,6 +9,7 @@ import { ComebackShell } from "./components/ComebackShell.tsx";
 import { FourierExplainerShell } from "./components/FourierExplainerShell.tsx";
 import { GpuAudioSceneShell } from "./components/GpuAudioSceneShell.tsx";
 import { HitShell } from "./components/HitShell.tsx";
+import { MontyHallShell } from "./components/MontyHallShell.tsx";
 import { PatateShell } from "./components/PatateShell.tsx";
 import { getReelArenaTiming, ReelArenaShell } from "./components/ReelArenaShell.tsx";
 import { RepoShowcaseShell } from "./components/RepoShowcaseShell.tsx";
@@ -20,6 +21,7 @@ import { DROP_STYLES } from "./drop-arenas/sim.ts";
 import { GPU_AUDIO_COMPOSITIONS } from "./gpu-scenes/index.ts";
 import { HIT_COMPOSITIONS } from "./hits/index.ts";
 import { MidiCompositions } from "./midi/compositions.tsx";
+import { MONTY_FPS, MONTY_ID, TOTAL_FRAMES as MONTY_TOTAL_FRAMES } from "./monty-hall/index.ts";
 import { MusicShell } from "./music/MusicShell.tsx";
 import { CARPET_TOTAL_FRAMES } from "./music-carpet/score.ts";
 import { FIREWORK_TOTAL_FRAMES } from "./music-fireworks/score.ts";
@@ -39,6 +41,17 @@ export function Root() {
 
   return (
     <>
+      <Folder name="Originals">
+        <Composition
+          id={MONTY_ID}
+          component={MontyHallShell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={MONTY_FPS}
+          durationInFrames={MONTY_TOTAL_FRAMES}
+        />
+      </Folder>
+
       <Folder name="Code-Reels">
         {CODE_REEL_COMPOSITIONS.map((reel) => (
           <Composition
