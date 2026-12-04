@@ -180,6 +180,7 @@ Fifteen deterministic MIDI scenes in `src/midi/compositions.tsx` (`MidiBumblebee
 | `RingEscapeNocturne` | *Can it escape all 3,000?* A glowing ball bounces inside 3,000 thin turning rings, each with one gap, and breaks a ring every time it slips through one. Real physics with a searched seed: the biggest run (543 rings in 1.8 s) lands on the climax of Chopin's Nocturne Op. 9 No. 2 (a public-domain recording), whose volume rises from 20 % to full at every escape. | Change the gap speeds, `GAP` or `RING_SEED` in `src/ring-escape-2/sim.ts` and re-run `scripts/ring-escape-2-search.ts`. |
 | `RingEscapeNocturneNoMusic` | The same clip, picture and timing unchanged, with the recording removed: only the soft bounce taps and escape chimes remain, so a song from Instagram's or TikTok's own library can be added on top. | Add a song of your own in the app and start it so its loudest part lands on the biggest run (27.9 s to 29.7 s into the clip). |
 | `RingEscape3` | The ring escape, version 3, built from **any local recording** by one command: one continuous take whose longest run of escapes comes last and breaks its final ring on the attack of the piece's final chord (within one frame), then holds while the chord rings. Cues (the final chord, the build, beats, the excerpt) come from the audio; the seed comes from a search; the music plays at 20 % inside the rings and full at every escape. | `pnpm ring-escape:render --music <file> --preset <name>` (see below); add a track as one entry in `src/ring-escape-3/presets.ts`. |
+| `RingBattle` | *3 AIs. 3,000 rings. Who escapes the most?* Three balls, named Claude, Codex and Gemini (plain text, no logos), race in version 3's field: every ring a ball slips through is credited to that ball, a live scoreboard counts them, and the scoreboard pulses when the lead changes. Real physics (the balls also bounce off each other); the seed comes from a search for a real race (two or more lead changes, a close last third, a narrow win, the last ring on the final chord) whose ranking never looks at who wins. Just physics, not a benchmark. | `pnpm ring-battle:render --music <file> --preset <name>` (same options as `ring-escape:render`); names and colours are `CONTESTANTS` in `src/ring-battle/paint.ts`. |
 
 #### The ring escape command (`RingEscape3`)
 
@@ -195,6 +196,18 @@ envelope timing, loudness and the measured A/V lag). It fails loudly when the en
 Presets (`src/ring-escape-3/presets.ts`) hold labels, credit lines, the look and the licence rule, never audio or
 times. A recording that is not pinned as public domain needs `--licence <file>`; without it only a private preview
 goes to `--private-dir`. The recordings are never committed: pass them at render time.
+
+#### The ring battle command (`RingBattle`)
+
+```
+pnpm ring-battle:render --music <file or folder with one audio file> [--preset <name>] [--licence <file>] \
+  [--out <dir>] [--private-dir <dir>] [--seed <n>] [--seeds <max>] [--want <n>] [--preview-width 540] [--preview-max-mb <MB>]
+```
+
+The same pipeline and licence gate as the ring escape command, with three balls: it writes `ring-battle-<preset>-*`
+(the cue sheet, the master, the upload copy, the preview, the contact sheet, the cover, the credit line) and
+`ring-battle-<preset>-race.txt`: the final score, every lead change with its time and score, the bursts, the final
+escape against the final chord in ms, the envelope, loudness and the measured A/V lag.
 
 ### Swarm Contests, Comebacks, GPU Shaders, Patate, Fourier Maps & Foundations
 
