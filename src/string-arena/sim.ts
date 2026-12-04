@@ -54,6 +54,14 @@ export interface StringRoundDefinition {
   monograms: readonly [string, string, string, string, string];
 }
 
+export interface StringMatchDefinition extends Omit<StringRoundDefinition, "slug" | "names" | "logos" | "monograms"> {
+  slug: string;
+  names: readonly string[];
+  logos: readonly string[];
+  monograms: readonly string[];
+  colors?: readonly string[];
+}
+
 export const STRING_ROUNDS: readonly StringRoundDefinition[] = [
   {
     slug: "string-arena-coding-clis",
@@ -171,8 +179,8 @@ export interface StringArenaFrame {
   hudCounts: number[];
 }
 
-export interface StringArenaTrace {
-  definition: StringRoundDefinition;
+export interface StringArenaTrace<D extends StringMatchDefinition = StringRoundDefinition> {
+  definition: D;
   anchors: RimAnchor[];
   events: StringArenaEvent[];
   frames: StringArenaFrame[];
@@ -483,19 +491,38 @@ export function simulateStringRound(
   if (!baseDef) throw new Error(`Unknown string round: ${slug}`);
   const definition = seedOverride !== undefined ? { ...baseDef, seed: seedOverride } : baseDef;
 
+  const trace = simulateStringMatch(definition);
+  if (seedOverride === undefined) TRACE_CACHE.set(slug, trace);
+  return trace;
+}
+
+/** Run any roster through the same continuous-contact solver as the original five-ball rounds. */
+export function simulateStringMatch<D extends StringMatchDefinition>(
+  definition: D,
+  { ballRadius = Number(STRING_ARENA.ballR), initialStrings = Number(STRING_ARENA.initialStrings) } = {},
+): StringArenaTrace<D> {
+  const count = definition.names.length;
+  if (count < 2 || count > CONTENDER_COLORS.length || definition.logos.length !== count ||
+      definition.monograms.length !== count || (definition.colors && definition.colors.length !== count)) {
+    throw new Error("A string match needs two to five contenders with matching logos, monograms and colors.");
+  }
+  if (!Number.isInteger(initialStrings) || initialStrings < 1 || initialStrings > STRING_ARENA.maxStrings ||
+      !Number.isFinite(ballRadius) || ballRadius <= 0 || ballRadius > 64) {
+    throw new Error("Invalid string match dimensions.");
+  }
   const rng = seededRandom(definition.seed);
   const anchors: RimAnchor[] = [];
-  const strings = Array.from({ length: 5 }, () => new Set<number>());
+  const strings = Array.from({ length: count }, () => new Set<number>());
   const events: StringArenaEvent[] = [];
   const frames: StringArenaFrame[] = [];
 
   const balls: ArenaBall[] = definition.names.map((name, id) => {
-    const angle = -Math.PI / 2 + (id * Math.PI * 2) / 5;
+    const angle = -Math.PI / 2 + (id * Math.PI * 2) / count;
     const heading = angle + Math.PI + (rng() - 0.5) * 0.95;
     const speed = 465 + rng() * 45;
     // Spread 12 initial strings across a wide 190-degree arc so chords cross the arena from frame 0
-    for (let k = 0; k < STRING_ARENA.initialStrings; k++) {
-      const spread = ((k + 0.5) / STRING_ARENA.initialStrings - 0.5) * (Math.PI * 1.08);
+    for (let k = 0; k < initialStrings; k++) {
+      const spread = ((k + 0.5) / initialStrings - 0.5) * (Math.PI * 1.08);
       const theta = angle + spread;
       const sid = anchors.length;
       anchors.push({
@@ -512,8 +539,8 @@ export function simulateStringRound(
       name,
       logo: definition.logos[id],
       monogram: definition.monograms[id],
-      color: CONTENDER_COLORS[id],
-      r: STRING_ARENA.ballR,
+      color: (definition.colors ?? CONTENDER_COLORS)[id],
+      r: ballRadius,
       alive: true,
       x: STRING_ARENA.cx + 228 * Math.cos(angle),
       y: STRING_ARENA.cy + 228 * Math.sin(angle),
@@ -648,7 +675,7 @@ export function simulateStringRound(
     for (let sub = 0; sub < STRING_SUBSTEPS; sub++) {
       if (finishTime !== null) continue;
       step++;
-      const travel = [0, 0, 0, 0, 0];
+      const travel = Array<number>(count).fill(0);
       for (const b of balls) {
         if (!b.alive) continue;
         b.vy += STRING_PHYSICS.gravity * STRING_DT;
@@ -754,7 +781,7 @@ export function simulateStringRound(
     frames.push(snapshot(finishFrame + i, "winner"));
   }
 
-  const trace: StringArenaTrace = {
+  const trace: StringArenaTrace<D> = {
     definition,
     anchors,
     events,
@@ -769,9 +796,6 @@ export function simulateStringRound(
     bodyCollisions,
     cuts,
   };
-  if (seedOverride === undefined) {
-    TRACE_CACHE.set(slug, trace);
-  }
   return trace;
 }
 

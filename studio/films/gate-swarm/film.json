@@ -1,0 +1,19 @@
+{
+  "id": "GateSwarm",
+  "slug": "gate-swarm",
+  "kind": "simulation",
+  "seed": 86,
+  "gateSeconds": 4,
+  "title": "The gate experiment",
+  "hook": [
+    "Can one gate",
+    "change the winner?"
+  ],
+  "remix": "Change the gate time in Oyren.",
+  "caption": "One swarm, replayed twice. At four seconds the lower gate opens. A badge changes element only when a rival touches it. Which element leads at 16 seconds? Change gateSeconds and run both boards again in Oyren.",
+  "rules": [
+    "Fire converts Leaf",
+    "Leaf converts Water",
+    "Water converts Fire"
+  ]
+}
