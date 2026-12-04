@@ -22,7 +22,9 @@ export const CAMERA_ANCHOR = 0.44 * FRAME_H;
 /** Once the race is decided the finish line sits this far down the screen. */
 export const FINISH_ANCHOR = 0.48 * FRAME_H;
 /** Spring rate of the camera (rad/s): quick enough to keep the leader in view, slow enough to stay smooth. */
-export const CAMERA_OMEGA = 5;
+export const CAMERA_OMEGA = 5.5;
+/** The camera aims at where the leader will be this many seconds later. */
+export const CAMERA_LOOK_AHEAD = 0.15;
 
 export interface RaceStory {
   readonly trace: RaceTrace;
@@ -86,7 +88,9 @@ export function cameraPath(trace: RaceTrace, lead: LeadTimeline, course: Course,
     if (t <= 0) return minY;
     if (t >= winT) return parkY;
     const who = followedAt(trace, lead, t);
-    const y = sampleAt(trace.y[who], t, trace.sampleHz) - CAMERA_ANCHOR;
+    // aim where the followed ball will be a moment later (the race is recorded), so a fast fall does not drag it
+    // off the bottom of the frame
+    const y = sampleAt(trace.y[who], Math.min(t + CAMERA_LOOK_AHEAD, winT), trace.sampleHz) - CAMERA_ANCHOR;
     return Math.max(minY, Math.min(parkY, y));
   };
   let y = target(0);

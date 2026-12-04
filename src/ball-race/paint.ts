@@ -906,7 +906,9 @@ function paintWinnerBanner(ctx: CanvasRenderingContext2D, story: RaceStory, fiel
   ctx.font = `700 40px ${FONT}`;
   ctx.fillStyle = C.ink;
   const second = field.racers[story.order[1]];
-  ctx.fillText(`by ${story.margin.toFixed(2)} s over ${second.name}`, FRAME_W / 2, 710);
+  const by = `by ${story.margin.toFixed(2)} s over ${second.name}`;
+  fitFont(ctx, story.margin < 0.2 ? `photo finish: ${by}` : by, 700, 40, 820);
+  ctx.fillText(story.margin < 0.2 ? `photo finish: ${by}` : by, FRAME_W / 2, 710);
   ctx.restore();
 }
 
@@ -915,10 +917,10 @@ function paintResults(ctx: CanvasRenderingContext2D, story: RaceStory, field: Ra
   if (local < 0) return;
   const appear = easeOut(local / 10);
   const top = 300;
-  const bottom = 1660;
+  const bottom = 1540;
   ctx.save();
   ctx.globalAlpha = appear;
-  ctx.fillStyle = "rgba(4, 9, 14, 0.96)";
+  ctx.fillStyle = "#04090e";
   roundRect(ctx, 48, top + (1 - appear) * 40, FRAME_W - 96, bottom - top, 34);
   ctx.fill();
   ctx.strokeStyle = "rgba(200, 255, 0, 0.45)";
