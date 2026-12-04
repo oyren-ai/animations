@@ -233,5 +233,11 @@ export function synthesizeMontyHallAudio(trace: MontyHallTrace): CodeReelAudioRe
     addBellPing(buf, punchT + i * 0.045, closeChord[i], 0.13, pan, 0.85);
   }
 
+  // Gentle warmth gain before soft-clip master so mobile playback sits near -19 dBFS RMS / -2.5 dBFS peak
+  for (let i = 0; i < buf.totalSamples; i++) {
+    buf.left[i] *= 1.32;
+    buf.right[i] *= 1.32;
+  }
+
   return finalizeCodeReelWav(buf);
 }

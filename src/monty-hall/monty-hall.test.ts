@@ -178,8 +178,10 @@ test("painter: frame-0 hook, visible speed labels, exact true numbers, final pun
       const view = frameViewAt(trace, f);
       assert.ok(allText.includes(view.speedLabel), `frame ${f} missing speed label "${view.speedLabel}"`);
       assert.ok(allText.includes(formatInt(view.completedGames)), `frame ${f} missing completed count`);
-      assert.ok(allText.includes(`${formatInt(view.switchWins)} wins`), `frame ${f} missing exact switch wins`);
-      assert.ok(allText.includes(`${formatInt(view.stayWins)} wins`), `frame ${f} missing exact stay wins`);
+      const swLabel = view.switchWins === 1 ? "1 win" : `${formatInt(view.switchWins)} wins`;
+      const stLabel = view.stayWins === 1 ? "1 win" : `${formatInt(view.stayWins)} wins`;
+      assert.ok(allText.includes(swLabel), `frame ${f} missing exact switch wins "${swLabel}"`);
+      assert.ok(allText.includes(stLabel), `frame ${f} missing exact stay wins "${stLabel}"`);
     }
 
     if (f >= CARD_START_FRAME + 80) {

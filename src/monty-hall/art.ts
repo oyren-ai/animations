@@ -516,8 +516,8 @@ export function drawDoor(ctx: CanvasRenderingContext2D, opts: DoorDrawOptions): 
     const scaleX = Math.max(0.02, Math.cos(theta));
     const sinT = Math.sin(theta);
     const panelW = iw * scaleX;
-    const edgeW = Math.max(0, 10 * sinT);
-    const persp = 10 * sinT; // subtle top/bottom vertical flare at swinging edge
+    const edgeW = Math.max(0, 9 * sinT);
+    const persp = 6 * sinT; // subtle top/bottom vertical flare at swinging edge
 
     ctx.save();
     // Door thickness strip on the swinging edge
@@ -548,32 +548,37 @@ export function drawDoor(ctx: CanvasRenderingContext2D, opts: DoorDrawOptions): 
     ctx.strokeStyle = "rgba(158, 178, 196, 0.24)";
     ctx.stroke();
 
-    // Inner recessed decorative panels, door number, and knob (foreshortened horizontally around ix)
+    // Clip inner recessed panels & knob cleanly inside the door face trapezoid
     ctx.save();
+    ctx.clip();
     ctx.translate(ix, 0);
     ctx.scale(scaleX, 1);
 
-    const insetX = 20;
+    const insetX = 28;
     const insetW = iw - insetX * 2;
+    const panelH = ih * 0.37;
+    const upperY = iy + 20;
+    const lowerY = iy + ih - 20 - panelH;
+
     // Upper recessed panel
-    drawRoundedRect(ctx, insetX, iy + 22, insetW, ih * 0.4, 10);
+    drawRoundedRect(ctx, insetX, upperY, insetW, panelH, 10);
     ctx.fillStyle = MH_COLORS.doorPanel;
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = MH_COLORS.doorPanelEdge;
     ctx.stroke();
 
-    // Lower recessed panel
-    drawRoundedRect(ctx, insetX, iy + ih * 0.4 + 42, insetW, ih * 0.44, 10);
+    // Lower recessed panel (symmetric with upper panel)
+    drawRoundedRect(ctx, insetX, lowerY, insetW, panelH, 10);
     ctx.fillStyle = MH_COLORS.doorPanel;
     ctx.fill();
     ctx.strokeStyle = MH_COLORS.doorPanelEdge;
     ctx.stroke();
 
-    // Centered bold door number badge
-    const badgeCy = iy + ih * 0.22 + 22;
+    // Centered bold door number badge inside upper panel
+    const badgeCy = upperY + panelH * 0.5;
     ctx.beginPath();
-    ctx.arc(iw / 2, badgeCy, 42, 0, Math.PI * 2);
+    ctx.arc(iw / 2, badgeCy, 40, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(244, 247, 250, 0.07)";
     ctx.fill();
     ctx.lineWidth = 2;
@@ -582,24 +587,24 @@ export function drawDoor(ctx: CanvasRenderingContext2D, opts: DoorDrawOptions): 
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `900 62px ${CR_FONT}`;
+    ctx.font = `900 58px ${CR_FONT}`;
     ctx.fillStyle = CR_COLORS.ink;
     ctx.fillText(String(doorNumber), iw / 2, badgeCy + 2);
 
-    // Brushed brass doorknob on right edge
-    const kx = iw - 24;
-    const ky = iy + ih * 0.56;
+    // Brushed brass doorknob seated cleanly in the right stile rail (clear of panel borders)
+    const kx = iw - 15;
+    const ky = iy + ih * 0.5;
     ctx.fillStyle = "#d97706";
     ctx.beginPath();
-    ctx.arc(kx, ky, 13, 0, Math.PI * 2);
+    ctx.arc(kx, ky, 11.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = MH_COLORS.carGold;
     ctx.beginPath();
-    ctx.arc(kx - 1.5, ky - 1.5, 10, 0, Math.PI * 2);
+    ctx.arc(kx - 1.2, ky - 1.2, 8.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#fef9c3";
     ctx.beginPath();
-    ctx.arc(kx - 4, ky - 4, 3.5, 0, Math.PI * 2);
+    ctx.arc(kx - 3.2, ky - 3.2, 3, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();

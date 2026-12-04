@@ -220,7 +220,7 @@ function paintStepBanner(ctx: CanvasRenderingContext2D, view: FrameView): void {
       ctx.fillStyle = MH_COLORS.switch;
       ctx.fillText(b, x0 + wa + wm, cy);
     } else {
-      const winText = g.switchWon ? `SWITCH WINS!  (+1)` : `STAY WINS!  (+1)`;
+      const winText = g.switchWon ? `SWITCH WINS! (+1)` : `STAY WINS! (+1)`;
       const accent = g.switchWon ? MH_COLORS.switch : MH_COLORS.stay;
       ctx.font = `900 34px ${CR_FONT}`;
       const tw = ctx.measureText(winText).width;
@@ -511,7 +511,7 @@ function paintWinBars(ctx: CanvasRenderingContext2D, view: FrameView): void {
     ctx.fillText(pctStr, barX + barW, labelY);
     const pctW = ctx.measureText(pctStr).width;
 
-    const winsStr = `${formatInt(wins)} wins`;
+    const winsStr = wins === 1 ? "1 win" : `${formatInt(wins)} wins`;
     ctx.font = `700 31px ${CR_FONT}`;
     ctx.fillStyle = CR_COLORS.ink;
     ctx.fillText(winsStr, barX + barW - pctW - 22, labelY + 2);
@@ -634,23 +634,23 @@ function paintConvergenceChart(ctx: CanvasRenderingContext2D, trace: MontyHallTr
   ctx.strokeStyle = CR_COLORS.border;
   ctx.stroke();
 
-  // Header
+  // Header (clear breathing room above 100% Y-axis label)
   ctx.textBaseline = "middle";
   ctx.font = `700 30px ${CR_FONT}`;
   ctx.textAlign = "left";
   ctx.fillStyle = CR_COLORS.muted;
-  ctx.fillText("CONVERGENCE (LOG SCALE)", left + 34, top + 30);
+  ctx.fillText("CONVERGENCE (LOG SCALE)", left + 34, top + 28);
 
   ctx.textAlign = "right";
   ctx.font = `600 30px ${CR_FONT}`;
   ctx.fillStyle = CR_COLORS.dim;
-  ctx.fillText(`seed ${formatInt(trace.seed)}`, right - 34, top + 30);
+  ctx.fillText(`seed ${formatInt(trace.seed)}`, right - 34, top + 28);
 
   const plotX = left + 114; // 168 (leaves clean room for 100%, 50%, 0% at 30 px)
   const plotRight = right - 34; // 992
   const plotW = plotRight - plotX; // 824
-  const plotY = top + 64; // 1438
-  const plotH = 188; // 1438..1626
+  const plotY = top + 74; // 1448 (46 px clear below card header)
+  const plotH = 178; // 1448..1626
   const plotBottom = plotY + plotH;
 
   const xOf = (g: number) => plotX + (Math.log10(Math.max(1, g)) / 4) * plotW;
@@ -934,33 +934,37 @@ function paintFinalCard(ctx: CanvasRenderingContext2D, trace: MontyHallTrace, vi
     ctx.strokeStyle = CR_COLORS.border;
     ctx.stroke();
 
-    // Three friendly flat mini icons: Goat, Goat, Car
-    const iconY = wy + 96;
-    const iconSize = 112;
+    // Grouped visual: [GOAT GOAT]  ——→  [CAR]
+    const iconY = wy + 92;
+    const iconSize = 110;
     const animPhase = (view.frame / MONTY_FPS) * 3.5;
-    drawGoat(ctx, cx - 220, iconY, iconSize, animPhase);
-    drawGoat(ctx, cx, iconY, iconSize, animPhase + 1.4);
-    drawCar(ctx, cx + 220, iconY, iconSize, animPhase);
+    const goat1X = cx - 240;
+    const goat2X = cx - 90;
+    const carX = cx + 225;
+    drawGoat(ctx, goat1X, iconY, iconSize, animPhase);
+    drawGoat(ctx, goat2X, iconY, iconSize, animPhase + 1.4);
+    drawCar(ctx, carX, iconY, iconSize, animPhase);
 
-    // Subtle bracket tying the two goats together ("2/3 chance")
-    ctx.strokeStyle = "rgba(251, 113, 133, 0.55)";
+    // Coral bracket cleanly grouping the two goats (2/3 first picks)
+    ctx.strokeStyle = "rgba(251, 113, 133, 0.62)";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(cx - 285, iconY + 62);
-    ctx.lineTo(cx - 285, iconY + 72);
-    ctx.lineTo(cx + 65, iconY + 72);
-    ctx.lineTo(cx + 65, iconY + 62);
+    ctx.moveTo(goat1X - 62, iconY + 60);
+    ctx.lineTo(goat1X - 62, iconY + 72);
+    ctx.lineTo(goat2X + 62, iconY + 72);
+    ctx.lineTo(goat2X + 62, iconY + 60);
     ctx.stroke();
 
-    // Small lime arrow pointing from the goats to the car
+    // Generous lime arrow pointing from the grouped goats to the golden car
     ctx.strokeStyle = MH_COLORS.switch;
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(cx + 96, iconY);
-    ctx.lineTo(cx + 144, iconY);
-    ctx.lineTo(cx + 132, iconY - 10);
-    ctx.moveTo(cx + 144, iconY);
-    ctx.lineTo(cx + 132, iconY + 10);
+    ctx.moveTo(cx + 12, iconY);
+    ctx.lineTo(cx + 122, iconY);
+    ctx.lineTo(cx + 106, iconY - 12);
+    ctx.moveTo(cx + 122, iconY);
+    ctx.lineTo(cx + 106, iconY + 12);
     ctx.stroke();
 
     ctx.textAlign = "center";
