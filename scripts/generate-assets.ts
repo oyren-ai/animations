@@ -23,6 +23,13 @@ import { buildRopeHarpScore } from "../src/music-rope-harp/score.ts";
 import { synthesizePieceWav } from "../src/music/synth.ts";
 import { synthesizePatateWav } from "../src/patate/audio.ts";
 import { PATATE_COMPOSITIONS, simulatePatate } from "../src/patate/sim.ts";
+import {
+  PENDULUM_FPS,
+  PENDULUM_RACE_ID,
+  PENDULUM_RACE_SLUG,
+  simulateDoublePendulumRace,
+  synthesizeDoublePendulumAudio,
+} from "../src/pendulum-race/index.ts";
 import { synthesizeShowcaseWav } from "../src/repo-showcase/audio.ts";
 import { SHOWCASE_TOTAL_FRAMES } from "../src/repo-showcase/timing.ts";
 import { SETPIECE_COMPOSITIONS } from "../src/setpieces/index.ts";
@@ -245,6 +252,26 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+if (matches(PENDULUM_RACE_ID, PENDULUM_RACE_SLUG)) {
+  const trace = simulateDoublePendulumRace();
+  const audio = synthesizeDoublePendulumAudio(trace);
+  const audioDigest = writeWav(PENDULUM_RACE_SLUG, audio.wav);
+  results.push({
+    id: PENDULUM_RACE_ID,
+    fps: PENDULUM_FPS,
+    frames: trace.totalFrames,
+    splitTime: Number(trace.splitTime.toFixed(3)),
+    firstFlipTime: Number(trace.firstFlip.crestTime.toFixed(3)),
+    finalCounts: trace.finalCounts,
+    channels: 2,
+    sampleRate: 48000,
+    audioDigest,
+  });
+  console.log(
+    `${PENDULUM_RACE_ID}: split=${trace.splitTime.toFixed(2)}s; firstFlip=${trace.firstFlip.crestTime.toFixed(2)}s; final=[${trace.finalCounts.join("-")}]; ${trace.totalFrames} frames (${(trace.totalFrames / PENDULUM_FPS).toFixed(2)}s @ ${PENDULUM_FPS}fps); peak=${audio.peakDb.toFixed(2)}dBFS; rms=${audio.rmsDb.toFixed(2)}dBFS`,
+  );
 }
 
 if (onlyFilter) {

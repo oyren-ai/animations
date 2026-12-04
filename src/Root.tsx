@@ -6,6 +6,7 @@ import { COMEBACK_COMPOSITIONS } from "./comebacks/index.ts";
 import { AnimationShell } from "./components/AnimationShell.tsx";
 import { CodeReelShell } from "./components/CodeReelShell.tsx";
 import { ComebackShell } from "./components/ComebackShell.tsx";
+import { DoublePendulumRaceShell } from "./components/DoublePendulumRaceShell.tsx";
 import { FourierExplainerShell } from "./components/FourierExplainerShell.tsx";
 import { GpuAudioSceneShell } from "./components/GpuAudioSceneShell.tsx";
 import { HitShell } from "./components/HitShell.tsx";
@@ -25,6 +26,11 @@ import { CARPET_TOTAL_FRAMES } from "./music-carpet/score.ts";
 import { FIREWORK_TOTAL_FRAMES } from "./music-fireworks/score.ts";
 import { ROPE_HARP_TOTAL_FRAMES } from "./music-rope-harp/score.ts";
 import { PATATE_COMPOSITIONS, PATATE_TOTAL_FRAMES } from "./patate/themes.ts";
+import {
+  PENDULUM_FPS,
+  PENDULUM_RACE_ID,
+  TOTAL_FRAMES as PENDULUM_TOTAL_FRAMES,
+} from "./pendulum-race/index.ts";
 import { SHOWCASE_TOTAL_FRAMES } from "./repo-showcase/timing.ts";
 import { SETPIECE_COMPOSITIONS } from "./setpieces/index.ts";
 import { TOTAL_FRAMES, VIDEO } from "./settings.ts";
@@ -39,6 +45,17 @@ export function Root() {
 
   return (
     <>
+      <Folder name="Originals">
+        <Composition
+          id={PENDULUM_RACE_ID}
+          component={DoublePendulumRaceShell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={PENDULUM_FPS}
+          durationInFrames={PENDULUM_TOTAL_FRAMES}
+        />
+      </Folder>
+
       <Folder name="Code-Reels">
         {CODE_REEL_COMPOSITIONS.map((reel) => (
           <Composition
