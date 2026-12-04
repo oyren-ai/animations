@@ -120,7 +120,7 @@ export const SO_CLOSE_EVERY = 2.5;
 export const CAPTION_RUN_GAP = 0.3;
 
 /** Angular offset (rad) between the gap of the innermost ring and the gap of the ring behind it. */
-export function wedgeOffsetAt(trace: RingTrace, ring: number, t: number): number {
+export function wedgeOffsetAt(trace: FieldView, ring: number, t: number): number {
   if (ring + 1 >= trace.params.nRings) return 0;
   return Math.abs(wrapAngle(gapAngleOf(trace, ring + 1, t) - gapAngleOf(trace, ring, t)));
 }

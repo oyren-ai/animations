@@ -394,8 +394,11 @@ test("rules: the search's early exits never drop a race that passes", () => {
 test("caption line and contact sheet moments come from the race", () => {
   const tr = fakeTrace(passingRace(), 3000);
   const s = scoreBattle(tr, CUES);
-  assert.match(captionOf(tr, s), /^3 AIs\. 3,000 rings\. who escapes the most\? Codex takes it by \d+ rings? after \d+ lead changes, on the last chord\./);
-  assert.match(captionOf(tr, s), /just physics, not a benchmark/);
+  assert.equal(
+    captionOf(tr, s),
+    `3 AIs. 3,000 rings. Who escapes the most? ${s.leadChanges.length} lead changes, the last one in the final second. Real physics from one seed, nothing scripted. Just physics, not a benchmark.`,
+  );
+  assert.ok(!/Claude|Codex|Gemini/.test(captionOf(tr, s)), "the caption does not give the winner away");
   const pts = battleSheetMoments(tr, CUES, s, 46.5);
   assert.equal(pts.length, 12);
   pts.forEach((t, i) => {

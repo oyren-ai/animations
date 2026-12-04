@@ -34,7 +34,7 @@ import {
   type Palette,
 } from "../ring-escape-3/paint.ts";
 import { isNearMiss } from "../ring-escape-3/search.ts";
-import { formatInt, gapAngleOf, type RingTrace } from "../ring-escape-3/sim.ts";
+import { formatInt, gapAngleOf } from "../ring-escape-3/sim.ts";
 import { burstsOf, firstLeadOf, leadChangesOf, leaderOf, marginOf, type Burst, type LeadChange } from "./score.ts";
 import type { BattleEscape, BattleTrace } from "./sim.ts";
 
@@ -239,7 +239,7 @@ function buildCaptions(trace: BattleTrace, story: BattleStory, escapes: readonly
   for (let f = 0; f <= frames; f++) {
     const t = f / fps;
     const k = trace.inner[f];
-    on[f] = t > 1.5 && t < story.overAt && k < trace.params.nRings && story.captionAt[f] < 0 && wedgeOffsetAt(trace as unknown as RingTrace, k, t) < LINING_UP_FRACTION * trace.params.gap ? 1 : 0;
+    on[f] = t > 1.5 && t < story.overAt && k < trace.params.nRings && story.captionAt[f] < 0 && wedgeOffsetAt(trace, k, t) < LINING_UP_FRACTION * trace.params.gap ? 1 : 0;
   }
   const minFrames = Math.round(LINING_UP_MIN_SECONDS * fps);
   for (let f = 0; f <= frames; ) {

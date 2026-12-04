@@ -99,13 +99,17 @@ export function coverMoment(take: TakeCues, s: BattleScore): number {
   return Math.max(0, Math.min(s.lastEscape - 0.05, t));
 }
 
-/** The one-line caption, from the race. */
+/**
+ * The one-line caption, from the race. It does not name the winner (the video's payoff), and every clause is true:
+ * the number of lead changes, and "the last one in the final second" only when it was.
+ */
 export function captionOf(trace: BattleTrace, s: BattleScore): string {
-  const n = trace.params.nRings.toLocaleString("en-US");
-  const lead = `${s.leadChanges.length} lead change${s.leadChanges.length === 1 ? "" : "s"}`;
-  return s.winner >= 0
-    ? `${HOOK_LINES(trace.params.nRings, trace.params.balls).join(" ")} ${name(s.winner)} takes it by ${formatInt(s.margin)} ring${s.margin === 1 ? "" : "s"} after ${lead}, on the last chord. Real physics, one seed, ${n} rings; ${DISCLAIMER}.`
-    : `${HOOK_LINES(trace.params.nRings, trace.params.balls).join(" ")} A dead heat after ${lead}. Real physics, one seed; ${DISCLAIMER}.`;
+  const [l1, l2] = HOOK_LINES(trace.params.nRings, trace.params.balls);
+  const question = `${l1} ${l2.charAt(0).toUpperCase()}${l2.slice(1)}`;
+  const n = s.leadChanges.length;
+  const late = n > 0 && s.lastLeadChange >= s.lastEscape - 1;
+  const story = n ? `${n} lead change${n === 1 ? "" : "s"}${late ? ", the last one in the final second" : ""}.` : "No lead change.";
+  return `${question} ${story} Real physics from one seed, nothing scripted. Just physics, not a benchmark.`;
 }
 
 export function raceReport(o: {
