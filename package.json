@@ -27,11 +27,12 @@
     "remotion": "4.0.484"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "1.0.1",
     "@types/node": "24.10.1",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
+    "katex": "0.19.1",
     "tsx": "4.20.6",
-    "typescript": "5.9.3",
-    "katex": "0.19.1"
+    "typescript": "5.9.3"
   }
 }

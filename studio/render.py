@@ -1,6 +1,8 @@
-"""Render a catalogued film through the same entry point as Remotion Studio."""
+"""Render an Oyren studio film from its manifest and source physics."""
 import argparse
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -12,15 +14,42 @@ STUDIO = Path(__file__).resolve().parent
 ROOT = STUDIO.parent
 
 
+def check_movie(movie):
+    ffmpeg = os.environ.get('FFMPEG_BIN') or shutil.which('ffmpeg')
+    if not ffmpeg:
+        sys.exit('Set FFMPEG_BIN or install FFmpeg to check the full export.')
+    command = [
+        ffmpeg, '-nostdin', '-hide_banner', '-xerror', '-threads', '1',
+        '-i', str(movie), '-map', '0:v:0', '-map', '0:a:0', '-filter_threads',
+        '1', '-af', 'volumedetect', '-nostats', '-progress', 'pipe:1', '-f', 'null', '-',
+    ]
+    run = subprocess.run(command, capture_output=True, text=True)
+    if run.returncode:
+        sys.exit(run.stderr[-1400:])
+    video = next((line for line in run.stderr.splitlines() if 'Video: h264' in line), '')
+    required = ('1080x1920', 'yuv420p', '60 fps')
+    if any(value not in video for value in required) or 'Audio: aac' not in run.stderr:
+        sys.exit('Expected a portrait 1080 × 1920 H.264 60 fps film with AAC audio.')
+    peaks = re.findall(r'max_volume: ([-.0-9]+) dB', run.stderr)
+    frames = re.findall(r'^frame=(\d+)$', run.stdout, re.MULTILINE)
+    if not frames or int(frames[-1]) < 2 or not peaks or float(peaks[-1]) < -45:
+        sys.exit('Export is missing a usable picture or soundtrack.')
+    print(f'{movie.name}: {frames[-1]} frames, 1080 × 1920 at 60 fps, audio peak {peaks[-1]} dBFS')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument('slug', nargs='?', help='Film directory from --list')
     modes.add_argument('--list', action='store_true', help='List available films')
+    modes.add_argument('--check', metavar='SLUG', help='Decode and check a finished export')
     modes.add_argument('--caption', metavar='SLUG', help='Print the social caption and attributed Oyren launch link')
     parser.add_argument('--output', type=Path, help='Override studio/review/<slug>.mp4')
     parser.add_argument('--workers', type=int, help='Number of parallel frame renderers')
+    parser.add_argument('--low-memory', action='store_true', help='Use one browser-free renderer and one encoding thread')
     args = parser.parse_args()
+    if args.low_memory and args.workers:
+        parser.error('--low-memory renders one frame at a time; omit --workers.')
     if args.workers is not None and args.workers < 1:
         parser.error('--workers must be positive.')
     films = {}
@@ -45,6 +74,11 @@ def main():
         })
         print(films[args.caption]['caption'], link, sep='\n\n')
         return
+    if args.check:
+        if args.check not in films:
+            parser.error('Unknown film. Run --list for available names.')
+        check_movie(args.output or STUDIO / 'review' / (args.check + '.mp4'))
+        return
     if args.slug not in films:
         parser.error('Unknown film. Run --list for available names.')
     if not shutil.which('pnpm'):
@@ -53,12 +87,15 @@ def main():
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.render-', dir=target.parent) as temp:
         movie = Path(temp) / target.name
-        command = ['pnpm', 'render:fast', films[args.slug]['id'], str(movie)]
+        if args.low_memory:
+            command = ['node', '--import', 'tsx', 'studio/native/render.ts', args.slug, str(movie)]
+        else:
+            command = ['pnpm', 'render:fast', films[args.slug]['id'], str(movie)]
         if args.workers:
             command.append(f'--concurrency={args.workers}')
         subprocess.run(command, cwd=ROOT, check=True)
         if not movie.is_file() or movie.stat().st_size == 0:
-            sys.exit('Remotion returned without a movie.')
+            sys.exit('The renderer returned without a movie.')
         movie.replace(target)
     print(target)
 

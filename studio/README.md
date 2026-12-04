@@ -20,7 +20,12 @@ Oyren’s Fire / Water / Leaf reel showed 3.3M views on the Instagram grid on 4 
 
 ### Alternate wire cups
 
-The [coding-agent edition](films/agent-wire-cup/film.json) (`AgentWireCup`) and [programming-language edition](films/language-wire-cup/film.json) (`LanguageWireCup`) use the same [wire simulation](../src/string-arena/sim.ts) and Blender-made arena. Each film manifest picks its roster and seed and carries its hook, remix prompt and social caption. Render either edition with its directory slug.
+Watch [Claude Code, Codex and Qwen Code](review/agent-wire-cup.mp4) or [Rust, Python and TypeScript](review/language-wire-cup.mp4) compete in the same Blender-made arena. The [coding-agent manifest](films/agent-wire-cup/film.json) and [language manifest](films/language-wire-cup/film.json) hold the seeds, hooks and captions. Both use the [wire simulation](../src/string-arena/sim.ts).
+
+### Two pitches for the next shoot
+
+- **The wheel that backs up.** A robotics student sees a motor turning backward in camera footage, even though its shaft encoder counts forward. The opening shot shows a red stripe ticking backward. Pull out to see the actual wheel and the camera view side by side. The wheel turns clockwise nine times per second. At ten frames per second, each shot catches the stripe one tenth of a turn behind its previous position. The viewer can change the capture rate to 9 Hz in Oyren and predict where the stripe will appear. The payoff is the moment the stripe freezes while the shaft keeps turning.
+- **When will the gold teeth meet again?** A mechanical engineering student is trying to reproduce a click in a gearbox. Two marked teeth stamp a dot on a moving strip whenever they mesh. A 12:18 rig stamps every 36 tooth advances. Swap one gear for a 17-tooth gear and roll a fresh strip beside the first. The first rig keeps stamping until the second finally clicks at 204. The viewer can model 12:16 in Oyren and predict where its next dot lands.
 
 ## Pick a starting point
 
@@ -60,16 +65,17 @@ Social caption
 
 ## Render and check a cut
 
-Run commands from the repository root using Python 3, Node 24 and pnpm 10. When reviewing a pull request, use its branch in the workspace. Install dependencies on a fresh checkout, list the current film slugs, then rebuild one by name.
+Run commands from the repository root using Python 3, Node 24 and pnpm 10. Use FFmpeg from your `PATH`, or set `FFMPEG_BIN` to its executable, for the low-memory renderer and export check. Oyren opens the repository on its default branch. While reviewing a draft, run `git fetch origin` and switch to the branch named on the pull request before rendering. Install dependencies on a fresh checkout, list the current film slugs, then rebuild one by name.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
 python3 studio/render.py --list
-python3 studio/render.py flag-wire-cup
+python3 studio/render.py flag-wire-cup --low-memory
+python3 studio/render.py --check flag-wire-cup
 python3 studio/render.py --caption flag-wire-cup
 ```
 
-The caption command prints the social copy and a film-specific Instagram campaign link. The gallery’s Oyren links use a separate GitHub referral tag. To speed up a render on a machine with spare memory, append `--workers 4`. To keep an experiment separate from the reviewed cut, append `--output out/rematch.mp4`.
+The low-memory path uses a single browser-free renderer and one encoding thread. For a Remotion render, omit `--low-memory`; `--workers 4` enables four frame renderers on a machine with spare memory. Use `--output out/rematch.mp4` to keep an experiment separate from the reviewed cut. The check command fully decodes the exported picture and sound. The caption command prints the social copy and its Instagram campaign link. The gallery’s Oyren links use a separate GitHub referral tag.
 
 For a new wire cup, copy an existing directory under `studio/films/`. Set `slug` to the new directory name and choose a unique PascalCase `id`. Set `kind` to the roster you want, then edit `seed`, `title`, `hook`, `remix` and `caption`. Import the new manifest in [wire-cups.ts](wire-cups.ts) and append it to `films` so the [Remotion registry](../src/Root.tsx) can render it. Confirm the slug appears in `python3 studio/render.py --list`, then render it. For an alternate encode, run `pnpm render:fast AgentWireCup out/agent-test.mp4`.
 
