@@ -246,7 +246,7 @@ export function addEffects(out: StereoBuffer, story: RaceStory): { knocks: numbe
     const loud = Math.min(1, (k.speed / 2600) ** 0.7);
     const pan = ((k.x - 540) / 540) * 0.6;
     const t = HOOK_SECONDS + k.t;
-    const a = 0.075 * loud * vis;
+    const a = 0.1 * loud * vis;
     switch (k.kind) {
       case "bumper":
         addBoing(out, t, 520, a * 0.9, pan);
@@ -357,7 +357,27 @@ export function applyGain(buf: StereoBuffer, gain: number): void {
 }
 
 /**
- * Look-ahead limiter: the gain never lets a sample exceed `ceiling`. It ramps down over 3 ms before a peak
+ * Largest absolute value between sample i and i + 1, including three points interpolated between them
+ * (Catmull-Rom), so the limiter also catches most inter-sample peaks that a decoder would reconstruct.
+ */
+export function interSamplePeak(x: Float32Array, i: number): number {
+  const n = x.length;
+  const p0 = x[Math.max(0, i - 1)];
+  const p1 = x[i];
+  const p2 = x[Math.min(n - 1, i + 1)];
+  const p3 = x[Math.min(n - 1, i + 2)];
+  let m = Math.abs(p1);
+  for (const u of [0.25, 0.5, 0.75]) {
+    const u2 = u * u;
+    const u3 = u2 * u;
+    const v = 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
+    m = Math.max(m, Math.abs(v));
+  }
+  return m;
+}
+
+/**
+ * Look-ahead limiter: the gain never lets a sample (or an interpolated point between samples) exceed `ceiling`. It ramps down over 3 ms before a peak
  * (a windowed minimum, then a moving average, so the gain itself never jumps) and recovers over ~120 ms.
  */
 export function limit(buf: StereoBuffer, ceiling: number): { reducedDb: number } {
@@ -365,7 +385,7 @@ export function limit(buf: StereoBuffer, ceiling: number): { reducedDb: number }
   const look = Math.round(0.003 * MIX_SR);
   const need = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    const p = Math.max(Math.abs(buf.left[i]), Math.abs(buf.right[i]));
+    const p = Math.max(interSamplePeak(buf.left, i), interSamplePeak(buf.right, i));
     need[i] = p > ceiling ? ceiling / p : 1;
   }
   // m[i] = min(need[i - look .. i + look]) with a monotonic deque
