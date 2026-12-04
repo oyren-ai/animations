@@ -105,13 +105,14 @@ function homeHaloOffset(walkerIndex: number): { readonly angle: number; readonly
   return { angle, r };
 }
 
-/** Recent arrival pulse intensity in [0, 1] over the last ~14 frames. */
-function recentArrivalEnergy(world: WorldSimulation, simFrame: number): number {
+/** Recent arrival pulse intensity in [0, 1] over the last ~14 frames (decays naturally after sim ends). */
+function recentArrivalEnergy(world: WorldSimulation, frame: number): number {
   let energy = 0;
   const window = 14;
   for (let d = 0; d < window; d++) {
-    const f = simFrame - d;
+    const f = frame - d;
     if (f <= 0) break;
+    if (f > WALK_SIM_END_FRAME) continue;
     const arrived = world.arrivalsAtFrame[f];
     if (arrived > 0) {
       const decay = (1 - d / window) ** 2;
@@ -438,14 +439,15 @@ function drawArrivalRipples2D(
   cx: number,
   cy: number,
   world: WorldSimulation,
-  simFrame: number,
+  frame: number,
   accentRgb: string,
   maxRadius: number,
 ): void {
   const window = 18;
   for (let d = 0; d < window; d += 3) {
-    const f = simFrame - d;
+    const f = frame - d;
     if (f <= 0) break;
+    if (f > WALK_SIM_END_FRAME) continue;
     const arrived = world.arrivalsAtFrame[f];
     if (arrived <= 0) continue;
     const p = d / window;
@@ -474,10 +476,10 @@ function drawWorld1DViewport(
   const halfSpanPx = vw * 0.44;
   const radius = world.cameraRadius[tl.simFrame];
   const pxPerUnit = halfSpanPx / radius;
-  const energy = recentArrivalEnergy(world, tl.simFrame);
+  const energy = recentArrivalEnergy(world, tl.frame);
   const returnedFrac = world.returnedAtFrame[tl.simFrame] / trace.walkersPerWorld;
 
-  // Vertical octave guide ticks across the 1D line
+  // Vertical octave guide ticks across the 1D line + crisp horizontal axis notches
   const levels = octaveGridLevels(radius, 4);
   for (const lv of levels) {
     if (lv.alpha <= 0.02) continue;
@@ -493,11 +495,23 @@ function drawWorld1DViewport(
       ctx.lineTo(gx, vy + vh - 18);
       ctx.stroke();
     }
+    // Crisp tick notches along the central number-line axis
+    ctx.strokeStyle = `rgba(200, 255, 61, ${(0.34 * lv.alpha).toFixed(3)})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let k = -maxK; k <= maxK; k++) {
+      if (k === 0) continue;
+      const gx = cx + k * lv.step * pxPerUnit;
+      if (gx < vx + 8 || gx > vx + vw - 8) continue;
+      ctx.moveTo(gx, cy - 7);
+      ctx.lineTo(gx, cy + 7);
+    }
+    ctx.stroke();
   }
 
   // Main horizontal 1D number-line spine
-  ctx.strokeStyle = "rgba(200, 255, 61, 0.28)";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(200, 255, 61, 0.34)";
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.moveTo(vx + 12, cy);
   ctx.lineTo(vx + vw - 12, cy);
@@ -518,10 +532,11 @@ function drawWorld1DViewport(
   ctx.lineTo(cx, vy + vh - 18);
   ctx.stroke();
 
-  // Horizontal shockwave ripples off x = 0 on arrival frames
+  // Horizontal shockwave ripples off x = 0 on arrival frames (fade smoothly after sim ends)
   for (let d = 0; d < 16; d += 3) {
-    const f = tl.simFrame - d;
+    const f = tl.frame - d;
     if (f <= 0) break;
+    if (f > WALK_SIM_END_FRAME) continue;
     const arrived = world.arrivalsAtFrame[f];
     if (arrived <= 0) continue;
     const p = d / 16;
@@ -591,7 +606,7 @@ function drawWorld1DViewport(
       ctx.fill();
     } else {
       const px = cx + sample.x * pxPerUnit;
-      const isHero = w < TRAIL_WALKERS;
+      const isHero = w < TRAIL_WALKERS || returnedFrac > 0.94;
       if (isHero) {
         ctx.fillStyle = "rgba(200, 255, 61, 0.25)";
         ctx.beginPath();
@@ -623,7 +638,7 @@ function drawWorld2DViewport(
   const halfSpanPx = Math.min(vw, vh) * 0.44;
   const radius = world.cameraRadius[tl.simFrame];
   const pxPerUnit = halfSpanPx / radius;
-  const energy = recentArrivalEnergy(world, tl.simFrame);
+  const energy = recentArrivalEnergy(world, tl.frame);
   const returnedFrac = world.returnedAtFrame[tl.simFrame] / trace.walkersPerWorld;
 
   // Seamless octave square lattice grid
@@ -660,7 +675,7 @@ function drawWorld2DViewport(
   ctx.lineTo(cx, vy + vh - 10);
   ctx.stroke();
 
-  drawArrivalRipples2D(ctx, cx, cy, world, tl.simFrame, POLYA_PALETTE.cyanRgb, halfSpanPx * 0.72);
+  drawArrivalRipples2D(ctx, cx, cy, world, tl.frame, POLYA_PALETTE.cyanRgb, halfSpanPx * 0.72);
 
   // Featured walker trails (exact 90-degree Manhattan grid paths during slow/pickup, smooth polylines at high speed)
   const trailLen = 14;
@@ -718,7 +733,7 @@ function drawWorld2DViewport(
     } else {
       const px = cx + sample.x * pxPerUnit;
       const py = cy - sample.y * pxPerUnit;
-      const isHero = w < TRAIL_WALKERS;
+      const isHero = w < TRAIL_WALKERS || returnedFrac > 0.94;
       if (isHero) {
         ctx.fillStyle = "rgba(56, 232, 255, 0.24)";
         ctx.beginPath();
@@ -805,10 +820,10 @@ function drawWorld3DViewport(
 ): void {
   const world = trace.world3D;
   const cx = vx + vw / 2;
-  const cy = vy + vh / 2 + 6;
-  const halfPx = Math.min(vw, vh) * 0.36;
+  const cy = vy + vh / 2 + 8;
+  const halfPx = Math.min(vw, vh) * 0.415;
   const radius = world.cameraRadius[tl.simFrame];
-  const energy = recentArrivalEnergy(world, tl.simFrame);
+  const energy = recentArrivalEnergy(world, tl.frame);
   const returnedFrac = world.returnedAtFrame[tl.simFrame] / trace.walkersPerWorld;
 
   // Continuous silky architectural rotation even after step 200,000 locks in
@@ -817,8 +832,8 @@ function drawWorld3DViewport(
   const project = makeProjector3D(cx, cy, halfPx, yaw, pitch);
 
   // 1. Floor lattice plane (y = -1) for unmistakable 3D spatial grounding
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = "rgba(255, 92, 124, 0.14)";
+  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = "rgba(255, 92, 124, 0.18)";
   ctx.beginPath();
   for (let i = -2; i <= 2; i++) {
     const u = i / 2;
@@ -843,8 +858,8 @@ function drawWorld3DViewport(
 
   for (const edge of sortedEdges) {
     const nearFactor = clamp01((5.6 - edge.avgDepth) / 2.6);
-    ctx.strokeStyle = `rgba(255, 118, 148, ${(0.12 + nearFactor * 0.24).toFixed(3)})`;
-    ctx.lineWidth = 1.1 + nearFactor * 0.8;
+    ctx.strokeStyle = `rgba(255, 118, 148, ${(0.16 + nearFactor * 0.30).toFixed(3)})`;
+    ctx.lineWidth = 1.2 + nearFactor * 0.9;
     ctx.beginPath();
     ctx.moveTo(edge.a.sx, edge.a.sy);
     ctx.lineTo(edge.b.sx, edge.b.sy);
@@ -890,8 +905,9 @@ function drawWorld3DViewport(
 
   // 4. 3D perspective equatorial arrival ripples around HOME (0,0,0)
   for (let d = 0; d < 18; d += 3) {
-    const f = tl.simFrame - d;
+    const f = tl.frame - d;
     if (f <= 0) break;
+    if (f > WALK_SIM_END_FRAME) continue;
     const arrived = world.arrivalsAtFrame[f];
     if (arrived <= 0) continue;
     const p = d / 18;
@@ -1072,7 +1088,7 @@ function drawWorldCards(ctx: CanvasRenderingContext2D, trace: PolyaWalkTrace, tl
     const spec = specs[i];
     const x = marginX + i * (cardWidth + cardGap);
     const y = cardsTop;
-    const energy = recentArrivalEnergy(spec.world, tl.simFrame);
+    const energy = recentArrivalEnergy(spec.world, tl.frame);
     const count = spec.world.returnedAtFrame[tl.simFrame];
     const frac = count / trace.walkersPerWorld;
 
@@ -1201,18 +1217,18 @@ function drawConvergenceChart(ctx: CanvasRenderingContext2D, trace: PolyaWalkTra
   ctx.textAlign = "left";
   ctx.font = `800 30px ${FONT}`;
   ctx.fillStyle = POLYA_PALETTE.ink;
-  ctx.fillText("RETURNED HOME", x + 28, y + 46);
+  ctx.fillText("RETURNED HOME", x + 28, y + 42);
 
   ctx.textAlign = "right";
   ctx.font = `600 30px ${FONT}`;
   ctx.fillStyle = POLYA_PALETTE.muted;
-  ctx.fillText("LOG STEPS", x + w - 28, y + 46);
+  ctx.fillText("LOG STEPS", x + w - 28, y + 42);
 
-  // Plot geometry (generous room for 30px Y labels left and 30px X labels below)
+  // Plot geometry (airy top gap below header, clean right rail for 1D/2D/3D tip labels)
   const plotLeft = x + 118;
-  const plotRight = x + w - 92;
-  const plotTop = y + 74;
-  const plotBottom = y + h - 62;
+  const plotRight = x + w - 88;
+  const plotTop = y + 88;
+  const plotBottom = y + h - 58;
   const plotW = plotRight - plotLeft;
   const plotH = plotBottom - plotTop;
 
@@ -1265,7 +1281,7 @@ function drawConvergenceChart(ctx: CanvasRenderingContext2D, trace: PolyaWalkTra
     ctx.fillText(label, gx, y + h - 18);
   }
 
-  // Polya 34.05% dashed reference line fades in smoothly as 3D stalls past step 500
+  // Polya 34.05% dashed reference line fades in smoothly as 3D stalls past step 400
   if (tl.step >= 400) {
     const refAlpha = clamp01((Math.log10(Math.max(400, tl.step)) - Math.log10(400)) / 1.1);
     const ry = fracToY(POLYA_3D_PROBABILITY);
@@ -1279,12 +1295,16 @@ function drawConvergenceChart(ctx: CanvasRenderingContext2D, trace: PolyaWalkTra
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Right-margin label "34%"
-    ctx.font = `800 30px ${FONT}`;
-    ctx.fillStyle = `rgba(255, 128, 152, ${(0.95 * refAlpha).toFixed(3)})`;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText("34%", plotRight + 12, ry + 1);
+    // Clean inline reference callout sitting in the open space above the 3D flatline
+    const refX = stepToX(6000);
+    ctx.font = `700 30px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = `rgba(10, 17, 26, ${(0.88 * refAlpha).toFixed(3)})`;
+    ctx.strokeText("≈ 34%", refX, ry - 12);
+    ctx.fillStyle = `rgba(255, 138, 162, ${(0.95 * refAlpha).toFixed(3)})`;
+    ctx.fillText("≈ 34%", refX, ry - 12);
     ctx.restore();
   }
 
@@ -1369,13 +1389,12 @@ function drawConvergenceChart(ctx: CanvasRenderingContext2D, trace: PolyaWalkTra
         }
       }
 
-      const showLeftOfTip = curX > plotRight - 64;
+      // Always place 1D / 2D / 3D cleanly to the right of the glowing endpoint dot (zero jump, zero overlap)
       ctx.font = `800 30px ${FONT}`;
       ctx.textBaseline = "middle";
-      ctx.textAlign = showLeftOfTip ? "right" : "left";
+      ctx.textAlign = "left";
       for (const lbl of tipLabels) {
-        const lx = showLeftOfTip ? lbl.x - 16 : lbl.x + 14;
-        // Subtle dark backing halo for crisp readability over curves
+        const lx = lbl.x + 14;
         ctx.lineWidth = 6;
         ctx.strokeStyle = "rgba(10, 17, 26, 0.88)";
         ctx.strokeText(lbl.tag, lx, lbl.y);
