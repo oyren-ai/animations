@@ -621,8 +621,9 @@ function paintTopShade(ctx: CanvasRenderingContext2D, h: number): void {
   // the footer band (y > 1705) belongs to the brand: keep the course faint behind it
   const b = ctx.createLinearGradient(0, 1590, 0, FRAME_H);
   b.addColorStop(0, "rgba(3, 7, 11, 0)");
-  b.addColorStop(0.36, "rgba(3, 7, 11, 0.88)");
-  b.addColorStop(1, "rgba(3, 7, 11, 0.97)");
+  b.addColorStop(0.36, "rgba(3, 7, 11, 0.9)");
+  b.addColorStop(0.5, "rgba(3, 7, 11, 0.97)");
+  b.addColorStop(1, "rgba(3, 7, 11, 0.98)");
   ctx.fillStyle = b;
   ctx.fillRect(0, 1590, FRAME_W, FRAME_H - 1590);
 }
@@ -807,9 +808,11 @@ function paintMiniMap(ctx: CanvasRenderingContext2D, story: RaceStory, field: Ra
     const wy = done ? w1 : sampleAt(story.trace.y[r], Math.max(0, t), story.trace.sampleHz);
     const yy = map(wy);
     const rad = r === leader ? 13 : 10;
+    // a small sideways offset per racer, so a bunched pack still shows every colour
+    const xx = x + (r - (story.n - 1) / 2) * 3.4;
     ctx.fillStyle = field.racers[r].color;
     ctx.beginPath();
-    ctx.arc(x, yy, rad, 0, Math.PI * 2);
+    ctx.arc(xx, yy, rad, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = r === leader ? "#ffffff" : "rgba(3, 7, 11, 0.9)";
     ctx.lineWidth = r === leader ? 3 : 2;
