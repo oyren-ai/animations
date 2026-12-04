@@ -3,9 +3,10 @@
  *
  *   pnpm ball-race search [--from 1] [--count 3000] [--want 10]
  *       simulates seeds in order and lists those that pass every race rule (src/ball-race/race.ts)
- *   pnpm ball-race render --music <dir>[,<dir>...] --out <dir> [--seed n] [--stills 0,60,900] [--no-render]
+ *   pnpm ball-race render --music <dir>[,<dir>...] --out <dir> [--seed n|search] [--stills 0,60,900] [--no-render]
  *       [--concurrency 2]
- *       1. simulates the seed (BALL_RACE_SEED unless --seed) and checks the race rules again
+ *       1. simulates the seed (BALL_RACE_SEED unless --seed; "search" takes the first passing seed from 1)
+ *          and checks the race rules again
  *       2. writes the recorded race to public/generated/ball-race/<slug>/trace.json
  *       3. finds each racer's theme in the music folders (SHA-1 checked), decodes what the plan needs and
  *          mixes the soundtrack (public/generated/ball-race/<slug>/mix.wav), with measurements
@@ -73,11 +74,12 @@ const mb = (p: string) => statSync(p).size / 1e6;
 // ------------------------------------------------------------------------------------------------------
 // search
 
-function search(argv: readonly string[]): void {
+function search(argv: readonly string[]): number[] {
   const from = Number(arg(argv, "from") ?? 1);
   const count = Number(arg(argv, "count") ?? 3000);
   const want = Number(arg(argv, "want") ?? 10);
   const course = buildCourse();
+  const passed: number[] = [];
   let found = 0;
   let tried = 0;
   const t0 = Date.now();
@@ -90,11 +92,13 @@ function search(argv: readonly string[]): void {
     const full = judgeRace(simulateRace(seed, { course }));
     if (!full.ok) continue;
     found++;
+    passed.push(seed);
     const lc = full.lead.changes.map((c) => `${c.t.toFixed(2)}`).join(", ");
     const names = full.order.map((r) => BALL_RACE_FIELD.racers[r].name).join(" > ");
     log(`PASS seed ${seed}: race ${full.raceSeconds.toFixed(2)} s, margin ${full.margin.toFixed(3)} s, spread ${full.spread.toFixed(1)} s, lead changes at ${lc}; ${names}`);
   }
   log(`searched ${tried} seeds from ${from} in ${((Date.now() - t0) / 1000).toFixed(0)} s: ${found} passed`);
+  return passed;
 }
 
 // ------------------------------------------------------------------------------------------------------
@@ -378,7 +382,10 @@ export function sheetMoments(story: RaceStory, seconds: number): number[] {
 }
 
 async function render(argv: readonly string[]): Promise<void> {
-  const seed = Number(arg(argv, "seed") ?? BALL_RACE_SEED);
+  // --seed search: use the first seed, counting up from --from (default 1), that passes every rule
+  const seedArg = arg(argv, "seed");
+  const seed = seedArg === "search" ? search([...argv.filter((a) => a !== "--want"), "--want", "1"])[0] : Number(seedArg ?? BALL_RACE_SEED);
+  if (!Number.isFinite(seed)) throw new Fail("no seed passed the rules");
   const slug = BALL_RACE_SLUG;
   const out = resolve(arg(argv, "out") ?? join(root, "out", "ball-race"));
   const musicArg = arg(argv, "music");
@@ -440,6 +447,9 @@ async function render(argv: readonly string[]): Promise<void> {
     for (const c of mixReport.clips) report.push(`  ${c.t0.toFixed(2)}-${c.t1.toFixed(2)} s ${racers[c.racer].name} ${c.kind}, from ${c.src0.toFixed(2)} s of the recording`);
     for (const t of mixReport.themes) report.push(`  ${racers[t.racer].name}: ${t.file}, ${t.used.toFixed(1)} s used, measured ${t.lufs.toFixed(1)} LUFS, gain ${t.gainDb.toFixed(1)} dB`);
     if (mixReport.finale) report.push(`  ending: measured ${mixReport.finale.lufs.toFixed(1)} LUFS, gain ${mixReport.finale.gainDb.toFixed(1)} dB`);
+    const heard = [...new Set(mixReport.clips.map((c) => c.racer))];
+    report.push("Themes heard, with their courtesy credits (no licence here requires one):");
+    for (const r of heard) report.push(`  ${racers[r].name}: ${racers[r].theme.credit} (${racers[r].theme.licence}; ${racers[r].theme.source})`);
     report.push(
       `Mix: ${mixReport.lufs.toFixed(1)} LUFS integrated (own BS.1770 meter), sample peak ${mixReport.peakDb.toFixed(2)} dBFS, master gain ${mixReport.masterGainDb.toFixed(1)} dB, limiter at most ${mixReport.limiterDb.toFixed(1)} dB, clipped samples ${mixReport.clippedSamples}`,
       `Bounce sounds: ${mixReport.knocks}; effects bus ${mixReport.effectsVsMusicDb.toFixed(1)} LU against the music bus`,
@@ -488,7 +498,10 @@ async function render(argv: readonly string[]): Promise<void> {
 
 async function main(): Promise<void> {
   const [cmd, ...argv] = process.argv.slice(2);
-  if (cmd === "search") return search(argv);
+  if (cmd === "search") {
+    search(argv);
+    return;
+  }
   if (cmd === "render") return render(argv);
   throw new Fail("usage: ball-race search|render [options]");
 }
