@@ -506,7 +506,10 @@ async function main(): Promise<void> {
   throw new Fail("usage: ball-race search|render [options]");
 }
 
-main().catch((err) => {
-  console.error(err instanceof Fail ? `FAILED: ${err.message}` : err);
-  process.exit(2);
-});
+const isMain = Boolean(process.argv[1]) && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  main().catch((err) => {
+    console.error(err instanceof Fail ? `FAILED: ${err.message}` : err);
+    process.exit(2);
+  });
+}
