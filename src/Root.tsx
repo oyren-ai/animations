@@ -20,6 +20,7 @@ import {
 } from "./ring-escape-2/RingEscape2Shell.tsx";
 import { RING_FPS as RING2_FPS, TOTAL_FRAMES as RING2_TOTAL_FRAMES } from "./ring-escape-2/sim.ts";
 import { RING_ESCAPE_3_DEFAULTS, RING_ESCAPE_3_ID, RingEscape3Shell, ringEscape3Metadata } from "./ring-escape-3/RingEscape3Shell.tsx";
+import { RING_BATTLE_DEFAULTS, RING_BATTLE_FPS, RING_BATTLE_ID, RingBattleShell, ringBattleMetadata } from "./ring-battle/RingBattleShell.tsx";
 import { SetPieceShell } from "./components/SetPieceShell.tsx";
 import { SwarmShell } from "./components/SwarmShell.tsx";
 import { EXPLAINER_FRAMES, EXPLAINER_SLUG } from "./country-maps/explainer.ts";
@@ -88,6 +89,17 @@ export function Root() {
           durationInFrames={RING_ESCAPE_3_DEFAULTS.totalFrames}
           defaultProps={RING_ESCAPE_3_DEFAULTS}
           calculateMetadata={ringEscape3Metadata}
+        />
+        {/* rendered by `pnpm ring-battle:render --music <file>`: three balls race in one field; the trace and soundtrack come from that run */}
+        <Composition
+          id={RING_BATTLE_ID}
+          component={RingBattleShell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={RING_BATTLE_FPS}
+          durationInFrames={RING_BATTLE_DEFAULTS.totalFrames}
+          defaultProps={RING_BATTLE_DEFAULTS}
+          calculateMetadata={ringBattleMetadata}
         />
       </Folder>
 

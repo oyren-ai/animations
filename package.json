@@ -19,7 +19,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node scripts/run-tests.mjs",
     "ring-escape:render": "node --import tsx scripts/ring-escape-3.ts",
-    "ring-escape:fixture": "node --import tsx scripts/ring-escape-3-fixture.ts"
+    "ring-escape:fixture": "node --import tsx scripts/ring-escape-3-fixture.ts",
+    "ring-battle:render": "node --import tsx scripts/ring-battle.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.2.8",

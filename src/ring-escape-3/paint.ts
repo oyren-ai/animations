@@ -23,7 +23,7 @@ export const H = 1920;
 export const CX = W / 2;
 export const CY = 975;
 export const MIN_UI_FONT_PX = 30;
-const MAX_R = Math.hypot(CX, Math.max(CY, H - CY)) + 8;
+export const MAX_R = Math.hypot(CX, Math.max(CY, H - CY)) + 8;
 
 export type Palette = { ring: string; glow: string; ball: string; sparkles: boolean };
 
@@ -53,7 +53,10 @@ function lowerBound(escapes: readonly Escape[], t: number): number {
   return lo;
 }
 
-const ringR = (tr: RingTrace, j: number, c: number) => tr.params.r0 + tr.params.spacing * (j - c);
+/** What the field drawing needs from a trace (the battle's trace has it too). */
+export type FieldView = Pick<RingTrace, "params" | "phi" | "omega">;
+
+export const ringR = (tr: Pick<RingTrace, "params">, j: number, c: number) => tr.params.r0 + tr.params.spacing * (j - c);
 
 export type Story = {
   fps: number;
@@ -117,7 +120,7 @@ export const SO_CLOSE_EVERY = 2.5;
 export const CAPTION_RUN_GAP = 0.3;
 
 /** Angular offset (rad) between the gap of the innermost ring and the gap of the ring behind it. */
-export function wedgeOffsetAt(trace: RingTrace, ring: number, t: number): number {
+export function wedgeOffsetAt(trace: FieldView, ring: number, t: number): number {
   if (ring + 1 >= trace.params.nRings) return 0;
   return Math.abs(wrapAngle(gapAngleOf(trace, ring + 1, t) - gapAngleOf(trace, ring, t)));
 }
@@ -260,7 +263,7 @@ export function hudState(trace: RingTrace, story: Story, frame: number): HudStat
 
 // ---------------------------------------------------------------------------------------------------
 
-function drawRings(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, inner: number, c: number, t: number, z: number): void {
+export function drawRings(ctx: CanvasRenderingContext2D, trace: FieldView, pal: Palette, inner: number, c: number, t: number, z: number): void {
   const { gap, nRings } = trace.params;
   const half = gap / 2;
   if (inner >= nRings) return;
@@ -285,7 +288,7 @@ function drawRings(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette
   ctx.restore();
 }
 
-function drawInnerRing(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, inner: number, c: number, t: number, flash: number, z: number): void {
+export function drawInnerRing(ctx: CanvasRenderingContext2D, trace: FieldView, pal: Palette, inner: number, c: number, t: number, flash: number, z: number): void {
   const { gap, nRings } = trace.params;
   if (inner >= nRings) return;
   const R = ringR(trace, inner, c);
@@ -330,7 +333,7 @@ function drawInnerRing(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Pal
 }
 
 /** Fine light dust just inside the glowing ring (turns with it, twinkles). */
-function drawDust(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, inner: number, c: number, t: number, z: number): void {
+export function drawDust(ctx: CanvasRenderingContext2D, trace: FieldView, pal: Palette, inner: number, c: number, t: number, z: number): void {
   const { gap, nRings } = trace.params;
   if (inner >= nRings) return;
   const R = ringR(trace, inner, c);
@@ -461,7 +464,13 @@ function drawSparkles(ctx: CanvasRenderingContext2D, trace: RingTrace, t: number
   ctx.restore();
 }
 
-function drawBounceGlints(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette, t: number, z: number): void {
+export function drawBounceGlints(
+  ctx: CanvasRenderingContext2D,
+  trace: Pick<RingTrace, "params"> & { bounces: readonly { t: number; x: number; y: number }[] },
+  pal: Palette,
+  t: number,
+  z: number,
+): void {
   const { ballR } = trace.params;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -530,7 +539,7 @@ function drawBall(ctx: CanvasRenderingContext2D, trace: RingTrace, pal: Palette,
   ctx.restore();
 }
 
-function text(ctx: CanvasRenderingContext2D, t: HudText, x: number, y: number, weight: number, color: string, alpha = 1): void {
+export function text(ctx: CanvasRenderingContext2D, t: HudText, x: number, y: number, weight: number, color: string, alpha = 1): void {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = `${weight} ${t.size}px ${FONT}`;
