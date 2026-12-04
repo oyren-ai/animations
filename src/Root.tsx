@@ -10,6 +10,7 @@ import { FourierExplainerShell } from "./components/FourierExplainerShell.tsx";
 import { GpuAudioSceneShell } from "./components/GpuAudioSceneShell.tsx";
 import { HitShell } from "./components/HitShell.tsx";
 import { PatateShell } from "./components/PatateShell.tsx";
+import { PolyaWalkShell } from "./components/PolyaWalkShell.tsx";
 import { getReelArenaTiming, ReelArenaShell } from "./components/ReelArenaShell.tsx";
 import { RepoShowcaseShell } from "./components/RepoShowcaseShell.tsx";
 import { SetPieceShell } from "./components/SetPieceShell.tsx";
@@ -25,6 +26,7 @@ import { CARPET_TOTAL_FRAMES } from "./music-carpet/score.ts";
 import { FIREWORK_TOTAL_FRAMES } from "./music-fireworks/score.ts";
 import { ROPE_HARP_TOTAL_FRAMES } from "./music-rope-harp/score.ts";
 import { PATATE_COMPOSITIONS, PATATE_TOTAL_FRAMES } from "./patate/themes.ts";
+import { POLYA_WALK_ID, WALK_FPS, WALK_TOTAL_FRAMES } from "./polya-walk/index.ts";
 import { SHOWCASE_TOTAL_FRAMES } from "./repo-showcase/timing.ts";
 import { SETPIECE_COMPOSITIONS } from "./setpieces/index.ts";
 import { TOTAL_FRAMES, VIDEO } from "./settings.ts";
@@ -39,6 +41,17 @@ export function Root() {
 
   return (
     <>
+      <Folder name="Originals">
+        <Composition
+          id={POLYA_WALK_ID}
+          component={PolyaWalkShell}
+          width={VIDEO.width}
+          height={VIDEO.height}
+          fps={WALK_FPS}
+          durationInFrames={WALK_TOTAL_FRAMES}
+        />
+      </Folder>
+
       <Folder name="Code-Reels">
         {CODE_REEL_COMPOSITIONS.map((reel) => (
           <Composition
