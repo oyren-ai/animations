@@ -48,9 +48,9 @@ import { describeFound, searchSeeds } from "./ring-escape-3-search.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const AUDIO_EXT = new Set([".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".oga", ".opus", ".mp4", ".webm"]);
-const UPLOAD_MAX_MB = 40;
+export const UPLOAD_MAX_MB = 40;
 
-class Fail extends Error {}
+export class Fail extends Error {}
 
 // ---------------------------------------------------------------------------------------------------
 // arguments
@@ -143,7 +143,7 @@ export function resolveMusic(path: string): string {
 // ---------------------------------------------------------------------------------------------------
 // tools
 
-function ffmpeg(args: readonly string[], opts: { capture?: boolean } = {}): string {
+export function ffmpeg(args: readonly string[], opts: { capture?: boolean } = {}): string {
   const bin = process.env.FFMPEG;
   const r = bin
     ? spawnSync(bin, ["-hide_banner", ...args], { encoding: "utf8", maxBuffer: 1 << 26 })
@@ -157,7 +157,7 @@ const sha = (algo: string, path: string) => createHash(algo).update(readFileSync
 const mb = (path: string) => statSync(path).size / 1e6;
 const log = (s: string) => console.log(`[ring-escape] ${s}`);
 
-function decode(music: string, wav: string): Pcm {
+export function decode(music: string, wav: string): Pcm {
   ffmpeg(["-v", "error", "-y", "-i", music, "-vn", "-ac", "2", "-ar", String(SR), "-c:a", "pcm_s24le", wav]);
   return readWav(new Uint8Array(readFileSync(wav)));
 }
@@ -212,7 +212,7 @@ export function bestLag(a: Pcm, ref: { left: Float32Array; right: Float32Array }
   return { lag: bestLag, corr: Math.max(0, best) };
 }
 
-function syncCheck(file: string, work: string, mix: MixResult, probes: number[]): { lags: number[]; corr: number[]; ok: boolean; text: string } {
+export function syncCheck(file: string, work: string, mix: MixResult, probes: number[]): { lags: number[]; corr: number[]; ok: boolean; text: string } {
   const wav = join(work, `${basename(file)}.check.wav`);
   ffmpeg(["-v", "error", "-y", "-i", file, "-vn", "-ac", "2", "-ar", String(SR), "-c:a", "pcm_s16le", wav]);
   const got = readWav(new Uint8Array(readFileSync(wav)));
@@ -307,7 +307,7 @@ export function contactSheet(video: string, times: number[], out: string, work: 
 const BT709 = ["-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"];
 
 /** Two-pass x264 to a target size (MB), audio from the mix WAV. */
-function encodeToSize(src: string, mixWav: string, out: string, work: string, seconds: number, maxMb: number, audioKbps: number, scale: string | null): void {
+export function encodeToSize(src: string, mixWav: string, out: string, work: string, seconds: number, maxMb: number, audioKbps: number, scale: string | null): void {
   const videoKbps = Math.max(300, Math.min(10000, Math.floor(((maxMb * 0.94 * 8e6) / seconds - audioKbps * 1000) / 1000)));
   const vf = scale ? ["-vf", scale] : [];
   const pass = join(work, `x264-${basename(out)}`);
@@ -317,11 +317,11 @@ function encodeToSize(src: string, mixWav: string, out: string, work: string, se
   for (const f of readdirSync(work)) if (f.startsWith(basename(pass))) rmSync(join(work, f), { force: true });
 }
 
-function encodeCrf(src: string, mixWav: string, out: string, scale: string, crf: number, audioKbps: number): void {
+export function encodeCrf(src: string, mixWav: string, out: string, scale: string, crf: number, audioKbps: number): void {
   ffmpeg(["-v", "error", "-y", "-i", src, "-i", mixWav, "-map", "0:v:0", "-map", "1:a:0", "-vf", scale, "-c:v", "libx264", "-preset", "medium", "-crf", String(crf), ...BT709, "-c:a", "aac", "-b:a", `${audioKbps}k`, "-shortest", "-movflags", "+faststart", out]);
 }
 
-function loudnessOfFile(file: string): { i: number; tp: number; lra: number } {
+export function loudnessOfFile(file: string): { i: number; tp: number; lra: number } {
   const txt = ffmpeg(["-nostats", "-i", file, "-vn", "-af", "loudnorm=print_format=json", "-f", "null", "-"], { capture: true });
   const get = (k: string) => Number(new RegExp(`"${k}"\\s*:\\s*"(-?[\\d.]+|-?inf)"`).exec(txt)?.[1] ?? NaN);
   return { i: get("input_i"), tp: get("input_tp"), lra: get("input_lra") };
