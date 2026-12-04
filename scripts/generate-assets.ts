@@ -17,6 +17,13 @@ import { buildCombinedDropTimeline, DROP_STYLES, simulateDropArena } from "../sr
 import { GPU_AUDIO_COMPOSITIONS, synthesizeGpuAudioSceneWav } from "../src/gpu-scenes/index.ts";
 import { HIT_COMPOSITIONS, synthesizeHitWav } from "../src/hits/index.ts";
 import { HIT_SEED } from "../src/hits/types.ts";
+import {
+  LANGTON_ANT_ID,
+  LANGTON_ANT_SLUG,
+  LANGTON_FPS,
+  getLangtonTrace,
+  synthesizeLangtonAntAudio,
+} from "../src/langton-ant/index.ts";
 import { buildCarpetLoomScore } from "../src/music-carpet/score.ts";
 import { buildFireworkMountainKingScore } from "../src/music-fireworks/score.ts";
 import { buildRopeHarpScore } from "../src/music-rope-harp/score.ts";
@@ -245,6 +252,26 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
     audioDigest,
   });
   console.log(`${reel.spec.id}: payoff=${(reel.spec.payoffFrame / VIDEO.fps).toFixed(2)}s; ${reel.spec.totalFrames} frames (${(reel.spec.totalFrames / VIDEO.fps).toFixed(2)}s); peak=${audio.peakDb.toFixed(2)}dBFS`);
+}
+
+if (matches(LANGTON_ANT_ID, LANGTON_ANT_SLUG)) {
+  const trace = getLangtonTrace();
+  const audio = synthesizeLangtonAntAudio(trace);
+  const audioDigest = writeWav(LANGTON_ANT_SLUG, audio.wav);
+  results.push({
+    id: LANGTON_ANT_ID,
+    fps: LANGTON_FPS,
+    frames: trace.totalFrames,
+    highwayStartStep: trace.highwayStartStep,
+    maxStep: trace.maxStep,
+    channels: 2,
+    sampleRate: 48000,
+    audioDigest,
+  });
+  console.log(
+    `${LANGTON_ANT_ID}: ${trace.totalFrames} frames at ${LANGTON_FPS} fps (${(trace.totalFrames / LANGTON_FPS).toFixed(2)}s); ` +
+      `highway=${trace.highwayStartStep} maxStep=${trace.maxStep}; peak=${audio.peakDb.toFixed(2)}dBFS rms=${audio.rmsDb.toFixed(2)}dBFS`,
+  );
 }
 
 if (onlyFilter) {
