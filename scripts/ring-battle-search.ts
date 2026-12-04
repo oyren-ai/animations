@@ -5,8 +5,10 @@
  * As a module: searchBattleSeeds({ params, cues, rules, from, count, workers }) -> ranked passing seeds.
  * As a CLI (for exploring): node --import tsx scripts/ring-battle-search.ts <job.json> [found.json]
  *   job.json: { "params": {...BattleParams}, "cues": {...TakeCues}, "rules"?: {...}, "from": 1, "count": 100000 }
+ *   Every finished chunk is appended to <found.json>.chunks.jsonl at once, so a long search that is stopped keeps
+ *   what it found.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,7 +47,11 @@ if (!isMainThread && workerData?.ringBattleSearch) {
 
 export const rankFound = (a: BattleFound, b: BattleFound): number => b.s.score - a.s.score || a.seed - b.seed;
 
-export async function searchBattleSeeds(job: BattleJob, onProgress?: (done: number, total: number, found: number) => void): Promise<BattleSearchResult> {
+export async function searchBattleSeeds(
+  job: BattleJob,
+  onProgress?: (done: number, total: number, found: number) => void,
+  onChunk?: (chunk: { from: number; to: number; found: BattleFound[] }) => void,
+): Promise<BattleSearchResult> {
   const rules: BattleRules = { ...DEFAULT_BATTLE_RULES, ...job.rules };
   const workers = Math.max(1, Math.min(job.workers ?? Math.max(1, availableParallelism() - 2), 32));
   const t0 = Date.now();
@@ -71,6 +77,7 @@ export async function searchBattleSeeds(job: BattleJob, onProgress?: (done: numb
           w.once("exit", (code) => code !== 0 && rej(new Error(`search worker exited with ${code}`)));
         });
         found.push(...out.found);
+        onChunk?.({ from, to, found: out.found });
         searched += out.searched;
         for (const [k, v] of Object.entries(out.failures)) failures[k] = (failures[k] ?? 0) + v;
         onProgress?.(searched, job.count, found.length);
@@ -94,7 +101,12 @@ export function describeBattle({ seed, s }: BattleFound, names: readonly string[
 const isMain = isMainThread && Boolean(process.argv[1]) && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const job = JSON.parse(readFileSync(process.argv[2], "utf8")) as BattleJob;
-  const r = await searchBattleSeeds(job, (d, t, f) => process.stderr.write(`\r${d}/${t} seeds, ${f} pass`));
+  const chunks = process.argv[3] ? `${process.argv[3]}.chunks.jsonl` : null;
+  const r = await searchBattleSeeds(
+    job,
+    (d, t, f) => process.stderr.write(`\r${d}/${t} seeds, ${f} pass`),
+    (c) => chunks && appendFileSync(chunks, JSON.stringify(c) + "\n"),
+  );
   process.stderr.write("\n");
   console.log(`${r.searched} seeds in ${r.seconds.toFixed(1)} s, ${r.found.length} pass every rule`);
   const fails = Object.entries(r.failures).sort((a, b) => b[1] - a[1]);
