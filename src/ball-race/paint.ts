@@ -530,7 +530,8 @@ function paintLabels(ctx: CanvasRenderingContext2D, story: RaceStory, field: Rac
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const placed: LabelBox[] = [];
+  // labels keep clear of every ball and of each other
+  const placed: LabelBox[] = views.map((v) => ({ x0: v.x - BALL_R, y0: v.y - BALL_R, x1: v.x + BALL_R, y1: v.y + BALL_R }));
   const overlaps = (b: LabelBox) => placed.some((p) => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0);
   // the leader's label first, then lowest to highest
   const ordered = [...views].sort((a, b) => (a.r === leader ? -1 : b.r === leader ? 1 : b.y - a.y));
@@ -546,12 +547,24 @@ function paintLabels(ctx: CanvasRenderingContext2D, story: RaceStory, field: Rac
     const tw = ctx.measureText(text).width;
     const w = tw + (isLeader ? 40 : done ? 36 : 0);
     const h = fs + (done ? 18 : 8);
-    const tries = [-(BALL_R + 10 + h / 2), BALL_R + 12 + h / 2, -(BALL_R + 14 + h * 1.5), BALL_R + 16 + h * 1.5];
-    let ly = v.y + tries[0];
-    const lx = Math.max(COURSE_L + w / 2 + 6, Math.min(COURSE_R - w / 2 - 6, v.x));
-    for (const dy of tries) {
-      const box = { x0: lx - w / 2, y0: v.y + dy - h / 2, x1: lx + w / 2, y1: v.y + dy + h / 2 };
+    const clampX = (x: number) => Math.max(COURSE_L + w / 2 + 6, Math.min(COURSE_R - w / 2 - 6, x));
+    const side = BALL_R + 14 + w / 2;
+    // above, below, to the right, to the left, then further above and below
+    const tries: [number, number][] = [
+      [0, -(BALL_R + 10 + h / 2)],
+      [0, BALL_R + 12 + h / 2],
+      [side, 0],
+      [-side, 0],
+      [0, -(BALL_R + 14 + h * 1.5)],
+      [0, BALL_R + 16 + h * 1.5],
+    ];
+    let lx = clampX(v.x + tries[0][0]);
+    let ly = v.y + tries[0][1];
+    for (const [dx, dy] of tries) {
+      const x = clampX(v.x + dx);
+      const box = { x0: x - w / 2, y0: v.y + dy - h / 2, x1: x + w / 2, y1: v.y + dy + h / 2 };
       if (!overlaps(box)) {
+        lx = x;
         ly = v.y + dy;
         break;
       }
@@ -598,18 +611,20 @@ function paintLabels(ctx: CanvasRenderingContext2D, story: RaceStory, field: Rac
 // overlays
 
 function paintTopShade(ctx: CanvasRenderingContext2D, h: number): void {
+  // the header (down to y = 430) sits on an almost opaque band that fades out below it
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, "rgba(3, 7, 11, 0.97)");
-  g.addColorStop(0.62, "rgba(3, 7, 11, 0.82)");
+  g.addColorStop(430 / h, "rgba(3, 7, 11, 0.93)");
   g.addColorStop(1, "rgba(3, 7, 11, 0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, FRAME_W, h);
-  const b = ctx.createLinearGradient(0, FRAME_H - 260, 0, FRAME_H);
+  // the footer band (y > 1705) belongs to the brand: keep the course faint behind it
+  const b = ctx.createLinearGradient(0, 1590, 0, FRAME_H);
   b.addColorStop(0, "rgba(3, 7, 11, 0)");
-  b.addColorStop(0.6, "rgba(3, 7, 11, 0.8)");
-  b.addColorStop(1, "rgba(3, 7, 11, 0.95)");
+  b.addColorStop(0.36, "rgba(3, 7, 11, 0.88)");
+  b.addColorStop(1, "rgba(3, 7, 11, 0.97)");
   ctx.fillStyle = b;
-  ctx.fillRect(0, FRAME_H - 260, FRAME_W, 260);
+  ctx.fillRect(0, 1590, FRAME_W, FRAME_H - 1590);
 }
 
 /** The question stays on screen the whole race, in the same place and size. */
@@ -633,8 +648,14 @@ function paintHook(ctx: CanvasRenderingContext2D, alpha: number): void {
   ctx.fillStyle = C.lime;
   fitFont(ctx, "pick yours now.", 900, 64, 980);
   ctx.fillText("pick yours now.", FRAME_W / 2, 276);
+  ctx.fillStyle = C.muted;
+  fitFont(ctx, HOOK_RULE, 600, 34, 940);
+  ctx.fillText(HOOK_RULE, FRAME_W / 2, 350);
   ctx.restore();
 }
+
+/** One line under the hook that says what is going on. */
+export const HOOK_RULE = "Real physics. The camera and the music follow the leader.";
 
 /** "LABEL value" with a small-caps label and a bright number, anchored left or right. */
 function counter(ctx: CanvasRenderingContext2D, label: string, value: string, x: number, y: number, align: "left" | "right"): void {
@@ -712,11 +733,12 @@ function paintCountdown(ctx: CanvasRenderingContext2D, frame: number, releaseFra
     const s = 0.7 + 0.3 * easeOutBack(age / 0.18);
     ctx.save();
     ctx.globalAlpha = clamp01(a);
-    ctx.translate(FRAME_W / 2, 1010);
+    // between the hook and the balls, so the falling balls are never covered
+    ctx.translate(FRAME_W / 2, 470);
     ctx.scale(s, s);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `900 ${m.text === "GO!" ? 170 : 190}px ${FONT}`;
+    ctx.font = `900 ${m.text === "GO!" ? 136 : 150}px ${FONT}`;
     ctx.lineWidth = 12;
     ctx.strokeStyle = "rgba(3, 7, 11, 0.9)";
     ctx.strokeText(m.text, 0, 0);

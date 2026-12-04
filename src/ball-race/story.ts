@@ -17,8 +17,8 @@ export const RELEASE_FRAME = Math.round(HOOK_SECONDS * RACE_FPS);
 export const WINNER_HOLD_SECONDS = 3.2;
 export const RESULTS_SECONDS = 5.6;
 export const END_CARD_SECONDS = 3;
-/** The leader is kept this far down the screen. */
-export const CAMERA_ANCHOR = 0.4 * FRAME_H;
+/** The leader is kept this far down the screen (below the header, with room for the chasers above). */
+export const CAMERA_ANCHOR = 0.44 * FRAME_H;
 /** Once the race is decided the finish line sits this far down the screen. */
 export const FINISH_ANCHOR = 0.48 * FRAME_H;
 /** Spring rate of the camera (rad/s): quick enough to keep the leader in view, slow enough to stay smooth. */
