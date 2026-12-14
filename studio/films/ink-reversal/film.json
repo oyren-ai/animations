@@ -1,0 +1,9 @@
+{
+  "slug": "ink-reversal",
+  "id": "InkReversal",
+  "renderer": "python",
+  "seed": 200,
+  "title": "Ink Reversal",
+  "remix": "Change the spin of the drum.",
+  "caption": "Six pieces. One paddle spinning the wrong way. Who wins?"
+}

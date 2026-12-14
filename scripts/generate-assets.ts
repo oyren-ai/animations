@@ -1,3 +1,5 @@
+import { score as tiltAudio } from "../studio/gravity/score.ts";
+import { TOTAL_FRAMES as tiltFrames } from "../studio/gravity/sim.ts";
 import { synthesizeMaterialDropWav } from "../studio/material/audio.ts";
 import { MATERIAL_TOTAL_FRAMES } from "../studio/material/sim.ts";
 import { buildWav as gateAudio, TOTAL_FRAMES as gateFrames } from "../studio/swarm/score.ts";
@@ -255,6 +257,11 @@ for (const reel of CODE_REEL_COMPOSITIONS) {
 if (matches("MaterialDrop", "material-drop")) {
   const audioDigest = writeWav("material-drop", synthesizeMaterialDropWav());
   results.push({ id: "MaterialDrop", frames: MATERIAL_TOTAL_FRAMES, audioDigest });
+}
+
+if (matches("TiltSwarm", "tilt-swarm")) {
+  const audioDigest = writeWav("tilt-swarm", tiltAudio());
+  results.push({ id: "TiltSwarm", frames: tiltFrames, audioDigest });
 }
 
 if (matches("GateSwarm", "gate-swarm")) {

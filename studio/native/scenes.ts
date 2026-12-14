@@ -1,3 +1,7 @@
+import { score as tiltScore } from "../gravity/score.ts";
+import { paint as paintTilt } from "../gravity/paint.ts";
+import { CARD as tiltCard, TOTAL_FRAMES as tiltFrames } from "../gravity/sim.ts";
+import tiltInfo from "../films/tilt-swarm/film.json" with { type: "json" };
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { fileURLToPath } from "node:url";
 import { VIDEO } from "../../src/settings.ts";
@@ -180,6 +184,17 @@ export async function nativeScene(slug: string): Promise<NativeScene> {
       },
     };
   }
+  if (slug === "tilt-swarm")
+    return {
+      frames: tiltFrames,
+      score: tiltScore,
+      paint(ctx, f) {
+        if (f < tiltCard) {
+          paintTilt(ctx, f);
+          logo(ctx, 78, 85, 35);
+        } else swarmCard(ctx, f - tiltCard, tiltInfo.remix);
+      },
+    };
   if (slug === "gate-swarm")
     return {
       frames: TOTAL_FRAMES,

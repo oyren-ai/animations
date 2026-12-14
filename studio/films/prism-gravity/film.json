@@ -1,0 +1,9 @@
+{
+  "slug": "prism-gravity",
+  "id": "PrismGravity",
+  "renderer": "python",
+  "seed": 70,
+  "title": "Prism Gravity",
+  "remix": "Change the launch velocities in the turning octagon.",
+  "caption": "Ten leaves, one flame, one drop. Pause at 6.1 seconds. Who’s your pick?"
+}

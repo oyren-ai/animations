@@ -1,0 +1,9 @@
+{
+  "slug": "ink-reversal-xl",
+  "id": "InkReversalXL",
+  "renderer": "python",
+  "seed": 2186,
+  "title": "Ink Reversal XL",
+  "remix": "Change how hard a hit needs to be to switch teams.",
+  "caption": "Fire, water or leaf? Pick one before the first drop. Light taps bounce off. A hard hit changes a piece’s team."
+}

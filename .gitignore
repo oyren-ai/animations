@@ -19,3 +19,6 @@ public/generated/
 
 # Curated review movies are deliverables; intermediate renders stay in out/.
 !studio/review/*.mp4
+
+# Python studio renderers
+__pycache__/
