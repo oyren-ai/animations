@@ -9,15 +9,12 @@ from PIL import Image, ImageDraw, ImageFont
 
 from ..portrait import logo
 from .physics import (
-    APOTHEM,
-    ARM,
     BLADE,
+    CLASSIC,
     COUNT,
     FPS,
     RAIL,
-    SIZE,
-    VANE,
-    R,
+    XL,
     rotor,
     shell,
     unit,
@@ -190,12 +187,13 @@ def paste(im, x, y, k, size=108, a=0):
     im.paste(p, (round(x - size / 2), round(y - size / 2)), p)
 
 
-def base():
+def base(drum=CLASSIC):
     im = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(im)
     rand = random.Random(94)
     # Clouds and layered ridges in the margin of the print.
-    d.ellipse((85, 1496, 296, 1707), fill="#df5c3f")
+    sun_top = 1549 if drum == XL else 1496
+    d.ellipse((85, sun_top, 296, sun_top + 211), fill="#df5c3f")
     for j in range(6):
         edge = []
         for x in range(-8, 1090, 5):
@@ -243,7 +241,7 @@ def base():
         start = rand.uniform(-1.42, -0.92)
         sweep = rand.uniform(3.2, 6.15)
         sha = rand.choice(["#e6d9bb", "#e3d8b8", "#e9dbbc", "#dcd6b5"])
-        radius = rand.uniform(474, 507)
+        radius = rand.uniform(drum.radius + 13, drum.radius + 46)
         pts = []
         for i in range(306):
             a = start + i * sweep / 305
@@ -253,14 +251,17 @@ def base():
     mark = logo(INK)
     im.paste(mark, ((W - mark.width) // 2, 85), mark)
     for k, x in enumerate((215, 540, 865)):
-        paste(im, x - 43, 1449, k, 87)
+        if drum == XL:
+            paste(im, x - 55, 1457, k, 106)
+        else:
+            paste(im, x - 43, 1449, k, 87)
     return grain(im, 22, 4.0)
 
 
-def mechanism(im, t):
+def mechanism(im, t, drum=CLASSIC):
     # Draw at three times the delivery resolution so the fine inlays stay
     # smooth as the woodwork rotates past the stationary paper texture.
-    extent, scale = 510, 3
+    extent, scale = drum.radius + 49, 3
     corner = (X - extent, Y - extent)
     layer = im.crop((*corner, X + extent, Y + extent)).resize(
         (2 * extent * scale,) * 2, Image.Resampling.NEAREST
@@ -295,30 +296,30 @@ def mechanism(im, t):
             points + points[:2], width=round(width * scale), fill=color, joint="curve"
         )
 
-    normals = shell(t)
+    normals = shell(t, drum)
     corners = [n * unit(-pi / 6) for n in normals]
     # Relief cut under the six rails and the three scoops.
-    rim(R + 13, 29, "#d9c69d", 5 + 10j)
-    rim(R + 13, 24, "#ac9972", 3 + 6j)
+    rim(drum.radius + 13, 29, "#d9c69d", 5 + 10j)
+    rim(drum.radius + 13, 24, "#ac9972", 3 + 6j)
     for n in normals[::2]:
-        foot = n * (APOTHEM + 10)
-        tip = n * (APOTHEM - VANE)
+        foot = n * (drum.apothem + 10)
+        tip = n * (drum.apothem - drum.vane)
         stroke(foot + 4 + 7j, tip + 4 + 7j, RAIL * 2 + 3, "#cdbb98")
         stroke(foot, tip, RAIL * 2, INK)
         stroke(foot, tip, RAIL * 2 - 6, "#336668")
         stroke(foot, tip, 4, "#ddba77")
         stud(tip, RAIL)
-    rim(R + 13, 23, "#102f33")
-    rim(R + 13, 16, "#265258")
-    rim(R + 6.8, 2, "#a0ac92")
-    rim(R + 16, 2.7, "#d6a55d")
+    rim(drum.radius + 13, 23, "#102f33")
+    rim(drum.radius + 13, 16, "#265258")
+    rim(drum.radius + 6.8, 2, "#a0ac92")
+    rim(drum.radius + 16, 2.7, "#d6a55d")
     for c in corners:
-        stud(c * (R + 13), 13)
+        stud(c * (drum.radius + 13), 13)
     for n in normals[::2]:
-        stud(n * (APOTHEM + 10), 13)
+        stud(n * (drum.apothem + 10), 13)
     # The vermilion arm runs in the opposite direction to the drum.
-    v = rotor(t)
-    end = v * ARM
+    v = rotor(t, drum)
+    end = v * drum.arm
     stroke(-end + 5 + 9j, end + 5 + 9j, 2 * BLADE + 3, "#cebb96")
     stroke(-end, end, 2 * BLADE, "#652e24")
     stroke(-end, end, 2 * BLADE - 6, "#b13b22")
@@ -337,42 +338,44 @@ def mechanism(im, t):
 
 
 @lru_cache(None)
-def stone(k):
+def stone(k, size):
     # Face of a glazed token, with a radius matching its collision geometry.
-    img = Image.new("RGBA", (384, 384))
+    span = 2 * (size + 13)
+    img = Image.new("RGBA", (3 * span, 3 * span))
     d = ImageDraw.Draw(img)
 
     def ring(r, color, dx=0, dy=0):
-        x, y = 192 + dx * 3, 192 + dy * 3
+        x, y = 3 * span // 2 + dx * 3, 3 * span // 2 + dy * 3
         d.ellipse((x - r * 3, y - r * 3, x + r * 3, y + r * 3), fill=color)
 
-    ring(SIZE, "#54291854", 2, 6)
-    ring(SIZE, "#6240266f", 1, 4)
-    ring(SIZE, TINT[k])
-    ring(SIZE - 2, "#aa8051")
-    ring(SIZE - 4, "#fff7d4", 0, -1)
-    ring(SIZE - 6, ["#ffe1be", "#d9f2ee", "#e5efc6"][k])
-    ring(SIZE - 7, "#fffbed", 0, -1)
-    return img.resize((128, 128), Image.Resampling.LANCZOS)
+    ring(size, "#54291854", 2, 6)
+    ring(size, "#6240266f", 1, 4)
+    ring(size, TINT[k])
+    ring(size - 2, "#aa8051")
+    ring(size - 4, "#fff7d4", 0, -1)
+    ring(size - 6, ["#ffe1be", "#d9f2ee", "#e5efc6"][k])
+    ring(size - 7, "#fffbed", 0, -1)
+    return img.resize((span, span), Image.Resampling.LANCZOS)
 
 
-def draw(bg, f, frame, events, finish):
+def draw(bg, f, frame, events, finish, drum=CLASSIC):
+    big = drum == XL
     im = bg.copy()
-    mechanism(im, frame.time)
+    mechanism(im, frame.time, drum)
     d = ImageDraw.Draw(im, "RGBA")
     counts = [0, 0, 0]
     for pos, k, vel, angle in frame.state:
         counts[k] += 1
         x, y = round(X + pos.real), round(Y + pos.imag)
-        face = stone(k)
-        im.paste(face, (x - 64, y - 64), face)
+        face = stone(k, drum.size)
+        im.paste(face, (x - face.width // 2, y - face.height // 2), face)
         # The gold marks follow the real roll while each emblem stays legible.
         for off in (0, pi):
-            z = unit(angle + off) * 46
+            z = unit(angle + off) * (drum.size - 5)
             cx = x + z.real
             cy = y + z.imag
             d.ellipse((cx - 3, cy - 3, cx + 3, cy + 3), fill="#755128")
-        paste(im, x, y, k, 86, max(-10, min(10, vel.real / -65)))
+        paste(im, x, y, k, 118 if big else 86, max(-10, min(10, vel.real / -65)))
     for sec, p, k, speed in events:
         age = f / FPS - sec
         if not 0 < age < 0.24 or (k < 0 and speed < 690):
@@ -388,7 +391,14 @@ def draw(bg, f, frame, events, finish):
                 (x - r, y - r, x + r, y + r), fill=TINT[k] if k >= 0 else "#896139"
             )
     for k, x in enumerate((215, 540, 865)):
-        label(d, (x + 47, 1444), str(counts[k]), 76, TINT[k], "-Bold")
+        label(
+            d,
+            (x + 53 if big else x + 47, 1452 if big else 1444),
+            str(counts[k]),
+            91 if big else 76,
+            TINT[k],
+            "-Bold",
+        )
     if f >= finish:
         winner = counts.index(COUNT)
         label(d, (540, 192), NAMES[winner] + " wins!", 110, TINT[winner], "-Bold")
@@ -398,8 +408,10 @@ def draw(bg, f, frame, events, finish):
         label(
             d,
             (540, 303),
-            "Fire burns leaf. Leaf drinks water. Water puts out fire.",
-            34,
+            "Only hard hits change teams."
+            if big and f < 3 * FPS
+            else "Fire burns leaf. Leaf drinks water. Water puts out fire.",
+            41 if big and f < 3 * FPS else 34,
         )
         if frame.rate > 1.1:
             label(d, (540, 1554), f"» {FAST:g}×", 49, INK, "-Bold")

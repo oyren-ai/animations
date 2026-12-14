@@ -11,12 +11,13 @@ Pick a team before the first collision. Fire burns leaf, leaf absorbs water and 
 | Watch | What to look for | Try a rematch |
 | --- | --- | --- |
 | [Prism Gravity](review/prism-gravity.mp4) · 16.35 s | Twelve glass pieces fall as the octagon turns. Pause at 6.1 seconds to see two teams down to a single piece each. | [Change the rotation speed](films/prism-gravity/) or [edit the seed](films/prism-gravity/film.json). |
+| [Ink Reversal XL](review/ink-reversal-xl.mp4) · 25.78 s | Six larger pieces trade places in the lead. Only hard hits change teams. Pause halfway through to reconsider your pick. | [Change the impact threshold](films/ink-reversal-xl/) or [choose a seed](films/ink-reversal-xl/film.json). |
 | [Ink Reversal](review/ink-reversal.mp4) · 12.00 s | A spinning hexagon lifts six pieces. A red paddle turns the other way. Two quiet stretches speed up to 2.5×. | [Change the spin](films/ink-reversal/) or [change the launch velocities](films/ink-reversal/film.json). |
 | [Tilt Swarm](review/tilt-swarm.mp4) · 22.32 s | The bright edge pulls all 120 pieces toward a new wall. Slow motion follows the last survivor of a team. | [Keep the same start](films/tilt-swarm/) and [shorten the turn interval](films/tilt-swarm/film.json) to 3 seconds. |
 
 ### Render the gravity films
 
-Use the [usual studio setup](#render-and-check-a-cut) with FFmpeg. Tilt Swarm supports both Remotion and the native renderer. Prism Gravity and Ink Reversal use Python for the picture and soundtrack. Install their [dependencies](films/requirements.txt) in a Python 3.10–3.12 environment. Prism Gravity uses the Inter files from pnpm. Ink Reversal uses DejaVu Serif regular and bold (`fonts-dejavu-core` on Ubuntu).
+Use the [usual studio setup](#render-and-check-a-cut) with FFmpeg. Tilt Swarm supports both Remotion and the native renderer. Prism Gravity and both Ink Reversal cuts use Python for the picture and soundtrack. Install their [dependencies](films/requirements.txt) in a Python 3.10–3.12 environment. Prism Gravity uses the Inter files from pnpm. Ink Reversal uses DejaVu Serif regular and bold (`fonts-dejavu-core` on Ubuntu).
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
@@ -25,7 +26,7 @@ python3 -m venv out/gravity-env
 python3 -m pip install -r studio/films/requirements.txt
 python3 -m unittest studio.films.test_gravity
 pnpm test gravity
-for film in prism-gravity ink-reversal tilt-swarm
+for film in prism-gravity ink-reversal ink-reversal-xl tilt-swarm
 do
   python3 studio/render.py "$film" --low-memory
   python3 studio/render.py --check "$film"

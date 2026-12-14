@@ -7,7 +7,7 @@ import numpy as np
 RATE = 48000
 
 
-def soundtrack(path, events, length, finish):
+def soundtrack(path, events, length, finish, extended=False):
     rng = np.random.default_rng(45)
     mix = np.zeros((round(length * RATE), 2))
 
@@ -55,7 +55,41 @@ def soundtrack(path, events, length, finish):
     beat = 0.42
     roots = (146.83, 110, 130.81, 98)
     melody = (440, 392, 293.66, 261.63, 392, 523.25, 587.33, 440)
+    if extended:
+        # Let the winning hit land on the next downbeat. Only the music
+        # follows this tempo, never the recorded contact times below.
+        bars = max(1, round(finish / (4 * beat)))
+        beat = finish / (4 * bars)
+        # A six-bar answer in a lower register. The right-hand pluck
+        # answers the left on the offbeat over a descending bass.
+        bridge = (
+            (130.81, 392, 523.25, 392),
+            (110.00, 329.63, 440, 392),
+            (98.00, 293.66, 392, 293.66),
+            (87.31, 261.63, 349.23, 440),
+            (98.00, 293.66, 392, 523.25),
+            (110.00, 329.63, 440, 587.33),
+        )
+        turn = min(6, max(0, bars - 8))
     for bar, t in enumerate(np.arange(0, finish - 0.32, 4 * beat)):
+        if extended and bar >= turn:
+            if bar < turn + len(bridge) and bar < bars - 2:
+                bass, low, high, answer = bridge[bar - turn]
+                note(t, bass, 0.26, 4.2, -0.08, "silk")
+                note(t, low, 0.16, 1.95, -0.28, "string")
+                note(t + 1.5 * beat, high, 0.115, 1.56, 0.31, "string")
+                note(t + 3 * beat, answer, 0.078, 1.29, -0.12, "string")
+            else:
+                # Return to the opening figure. Always close on G and A
+                # to set up the final D chord, even on a shorter replay.
+                i = (bar - bars) % 4
+                bass = (146.83, 130.81, 98, 110)[i]
+                top = (440, 392, 293.66, 329.63)[i]
+                note(t, bass, 0.24, 4.0, 0, "silk")
+                note(t, bass * 2, 0.14, 1.89, -0.2, "string")
+                note(t + 0.036, top, 0.15, 1.74, 0.21, "string")
+                note(t + 2.5 * beat, top * 1.5, 0.076, 1.23, -0.1, "string")
+            continue
         root = roots[bar % len(roots)]
         note(t, root, 0.23, 3.8, 0.05, "silk")
         note(t, root * 2, 0.15, 1.9, -0.24, "string")
@@ -93,6 +127,11 @@ def soundtrack(path, events, length, finish):
     note(finish, 146.83, 0.30, 2.7, 0, "silk")
     for j, pitch in enumerate((146.83, 220, 293.66, 440, 587.33)):
         note(finish + j * 0.081, pitch, 0.182, 2.13, j * 0.13 - 0.26, "string")
+    if extended:
+        # The major third opens up gradually behind the final strum.
+        note(finish, 369.99, 0.135, 3.4, -0.17, "silk")
+        note(finish + 0.16, 220, 0.17, 3.3, 0.13, "silk")
+        note(finish + beat * 1.5, 293.66, 0.082, 2.0, 0.03, "string")
 
     # Quiet cross-channel reflections place the contacts in one small room.
     for delay, amount in ((0.029, 0.114), (0.047, 0.078), (0.079, 0.05)):

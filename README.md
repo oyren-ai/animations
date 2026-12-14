@@ -19,7 +19,7 @@
 
 The film studio collects each new reel’s source, caption and remix instructions in one place. From the repo root, run `python3 studio/render.py --list` to see which films you can rebuild.
 
-[**Fire, Water, Leaf under gravity**](studio/README.md#fire-water-leaf-under-gravity) gives you three ways to play the same match. Turn a glass octagon, roll six pieces past a counter-rotating paddle or tilt a swarm of 120 pieces.
+[**Fire, Water, Leaf under gravity**](studio/README.md#fire-water-leaf-under-gravity) gives you three ways to play the same match. Turn a glass octagon, roll six pieces past a counter-rotating paddle or tilt a swarm of 120 pieces. [Ink Reversal XL](studio/films/ink-reversal-xl/) doubles the running time and lets light taps bounce off.
 
 ## Featured reels (with live executing code)
 

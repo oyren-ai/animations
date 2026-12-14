@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 STUDIO = Path(__file__).resolve().parent
 ROOT = STUDIO.parent
 # Manifests can select a renderer, but only these films ship Python entry points.
-PYTHON_FILMS = {'prism-gravity', 'ink-reversal'}
+PYTHON_FILMS = {'prism-gravity', 'ink-reversal', 'ink-reversal-xl'}
 
 
 def check_movie(movie):

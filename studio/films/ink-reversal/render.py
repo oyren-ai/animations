@@ -6,25 +6,26 @@ from pathlib import Path
 
 from ..portrait import encode
 from .art import base, draw
-from .physics import FPS, LIMIT, SEED, simulate
+from .physics import CLASSIC, FPS, SEED, XL, simulate
 from .score import soundtrack
 from .timing import edit
 
 
-def render(output, seed):
-    history, hits, finish = simulate(seed)
+def render(output, seed, extended=False):
+    drum = XL if extended else CLASSIC
+    history, hits, finish = simulate(seed, drum)
     if finish is None:
         raise ValueError(
-            f"This seed has no winner in {LIMIT} seconds. Try a different seed."
+            f"This seed has no winner in {drum.limit} seconds. Try a different seed."
         )
     history, hits, finish = edit(history, hits, finish)
-    layer = base()
+    layer = base(drum)
     with tempfile.TemporaryDirectory() as work:
         audio = Path(work) / "score.wav"
-        soundtrack(audio, hits, len(history) / FPS, finish / FPS)
+        soundtrack(audio, hits, len(history) / FPS, finish / FPS, extended=extended)
 
         def frame(index):
-            return draw(layer, index, history[index], hits, finish)
+            return draw(layer, index, history[index], hits, finish, drum)
 
         encode(output, audio, FPS, len(history), frame)
     print(f"{output} completed with {len(history)} frames in the timeline.")
