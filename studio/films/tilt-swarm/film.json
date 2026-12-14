@@ -1,0 +1,9 @@
+{
+  "slug": "tilt-swarm",
+  "id": "TiltSwarm",
+  "seed": 128,
+  "turnSeconds": 3.2,
+  "title": "Tilt Swarm",
+  "remix": "Change the gravity timing.",
+  "caption": "Pick fire, water or leaf. Every time the arrow turns, gravity pulls all 120 pieces to a different wall. Which team takes over?"
+}

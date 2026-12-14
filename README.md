@@ -19,6 +19,8 @@
 
 The film studio collects each new reel’s source, caption and remix instructions in one place. From the repo root, run `python3 studio/render.py --list` to see which films you can rebuild.
 
+[**Fire, Water, Leaf under gravity**](studio/README.md#fire-water-leaf-under-gravity) gives you three ways to play the same match. Turn a glass octagon, reverse gravity inside a brush circle or tilt a swarm of 120 pieces.
+
 ## Featured reels (with live executing code)
 
 Every **Code Reel** pairs a visible, deterministic simulation with the exact TypeScript rule highlighted line-by-line underneath so you can see the code behind the motion and jump straight to the file to remix it.

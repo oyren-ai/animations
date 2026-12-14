@@ -12,6 +12,8 @@ from urllib.parse import urlencode
 
 STUDIO = Path(__file__).resolve().parent
 ROOT = STUDIO.parent
+# Manifests can select a renderer, but only these films ship Python entry points.
+PYTHON_FILMS = {'prism-gravity', 'ink-reversal'}
 
 
 def check_movie(movie):
@@ -45,7 +47,7 @@ def main():
     modes.add_argument('--check', metavar='SLUG', help='Decode and check a finished export')
     modes.add_argument('--caption', metavar='SLUG', help='Print the social caption and attributed Oyren launch link')
     parser.add_argument('--output', type=Path, help='Override studio/review/<slug>.mp4')
-    parser.add_argument('--workers', type=int, help='Number of parallel frame renderers')
+    parser.add_argument('--workers', type=int, help='Remotion frame workers or Python render threads')
     parser.add_argument('--low-memory', action='store_true', help='Use one browser-free renderer and one encoding thread')
     args = parser.parse_args()
     if args.low_memory and args.workers:
@@ -81,19 +83,34 @@ def main():
         return
     if args.slug not in films:
         parser.error('Unknown film. Run --list for available names.')
-    if not shutil.which('pnpm'):
+    film = films[args.slug]
+    python_film = film.get('renderer') == 'python'
+    env = None
+    if python_film:
+        if args.slug not in PYTHON_FILMS:
+            parser.error(f'No registered Python renderer for {args.slug}.')
+        if type(film.get('seed')) is not int:
+            parser.error(f'{args.slug} needs an integer seed.')
+        if not (STUDIO / 'films' / args.slug / 'render.py').is_file():
+            parser.error(f'Missing render.py for {args.slug}.')
+        if args.low_memory or args.workers:
+            env = dict(os.environ, OYREN_RENDER_THREADS=str(args.workers or 1))
+    elif not shutil.which('pnpm'):
         sys.exit('Install Node 24 and pnpm, then run pnpm install --frozen-lockfile.')
     target = (args.output or STUDIO / 'review' / (args.slug + '.mp4')).resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.render-', dir=target.parent) as temp:
         movie = Path(temp) / target.name
-        if args.low_memory:
+        if python_film:
+            command = [sys.executable, '-m', f'studio.films.{args.slug}.render',
+                       '--output', str(movie), '--seed', str(film['seed'])]
+        elif args.low_memory:
             command = ['node', '--import', 'tsx', 'studio/native/render.ts', args.slug, str(movie)]
         else:
-            command = ['pnpm', 'render:fast', films[args.slug]['id'], str(movie)]
-        if args.workers:
-            command.append(f'--concurrency={args.workers}')
-        subprocess.run(command, cwd=ROOT, check=True)
+            command = ['pnpm', 'render:fast', film['id'], str(movie)]
+            if args.workers:
+                command.append(f'--concurrency={args.workers}')
+        subprocess.run(command, cwd=ROOT, env=env, check=True)
         if not movie.is_file() or movie.stat().st_size == 0:
             sys.exit('The renderer returned without a movie.')
         movie.replace(target)

@@ -1,3 +1,5 @@
+import { TiltSwarm } from "../studio/gravity/scene.tsx";
+import { TOTAL_FRAMES as tiltFrames } from "../studio/gravity/sim.ts";
 import { MaterialDrop, MATERIAL_TOTAL_FRAMES } from "../studio/material/index.ts";
 import { GateSwarm } from "../studio/swarm/scene.tsx";
 import { TOTAL_FRAMES as gateFrames } from "../studio/swarm/sim.ts";
@@ -47,6 +49,7 @@ export function Root() {
       <Folder name="Physics-Experiments">
         <Composition id="MaterialDrop" component={MaterialDrop} {...FRAME_SPEC} durationInFrames={MATERIAL_TOTAL_FRAMES} />
         <Composition id="GateSwarm" component={GateSwarm} {...FRAME_SPEC} durationInFrames={gateFrames} />
+        <Composition id="TiltSwarm" component={TiltSwarm} {...FRAME_SPEC} durationInFrames={tiltFrames} />
       </Folder>
       <Folder name="Wire-Cup">
         {films.map(film => <Composition key={film.id} id={film.id} component={WireCup}
