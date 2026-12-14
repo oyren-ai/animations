@@ -6,14 +6,18 @@ from pathlib import Path
 
 from ..portrait import encode
 from .art import base, draw
-from .physics import FPS, SEED, simulate
+from .physics import FPS, LIMIT, SEED, simulate
 from .score import soundtrack
+from .timing import edit
 
 
 def render(output, seed):
     history, hits, finish = simulate(seed)
     if finish is None:
-        raise ValueError("This seed has no winner in 19 seconds. Try a different seed.")
+        raise ValueError(
+            f"This seed has no winner in {LIMIT} seconds. Try a different seed."
+        )
+    history, hits, finish = edit(history, hits, finish)
     layer = base()
     with tempfile.TemporaryDirectory() as work:
         audio = Path(work) / "score.wav"

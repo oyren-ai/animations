@@ -4,14 +4,14 @@
 
 ## Fire, Water, Leaf under gravity
 
-![A turning glass octagon, an ink circle over mountains and a swarm falling toward the left wall](review/gravity.jpg)
+![A turning glass octagon, an ink hexagon with a red paddle and a swarm falling toward the left wall](review/gravity.jpg)
 
 Pick a team before the first collision. Fire burns leaf, leaf absorbs water and water puts out fire. The losing piece changes sides. Each film starts with three equal teams and keeps the same number of pieces throughout.
 
 | Watch | What to look for | Try a rematch |
 | --- | --- | --- |
 | [Prism Gravity](review/prism-gravity.mp4) · 16.35 s | Twelve glass pieces fall as the octagon turns. Pause at 6.1 seconds to see two teams down to a single piece each. | [Change the rotation speed](films/prism-gravity/) or [edit the seed](films/prism-gravity/film.json). |
-| [Ink Reversal](review/ink-reversal.mp4) · 15.92 s | Eighteen pieces fall through a brush circle. At 5.5 seconds the direction flips. | [Move the flip](films/ink-reversal/) or [change the launch velocities](films/ink-reversal/film.json). |
+| [Ink Reversal](review/ink-reversal.mp4) · 12.00 s | A spinning hexagon lifts six pieces. A red paddle turns the other way. Two quiet stretches speed up to 2.5×. | [Change the spin](films/ink-reversal/) or [change the launch velocities](films/ink-reversal/film.json). |
 | [Tilt Swarm](review/tilt-swarm.mp4) · 22.32 s | The bright edge pulls all 120 pieces toward a new wall. Slow motion follows the last survivor of a team. | [Keep the same start](films/tilt-swarm/) and [shorten the turn interval](films/tilt-swarm/film.json) to 3 seconds. |
 
 ### Render the gravity films

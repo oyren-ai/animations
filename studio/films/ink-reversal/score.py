@@ -1,10 +1,8 @@
-"""Original score. Sine partials, short transients and filtered noise only."""
+"""Original plucked-string miniature with percussion driven by the contact trace."""
 
 import wave
 
 import numpy as np
-
-from .physics import FLIP
 
 RATE = 48000
 
@@ -13,69 +11,97 @@ def soundtrack(path, events, length, finish):
     rng = np.random.default_rng(45)
     mix = np.zeros((round(length * RATE), 2))
 
-    def note(t, pitch, level, dur, side=0, kind="wood"):
-        a = max(0, round(t * RATE))
-        b = min(len(mix), a + round(dur * RATE))
-        if a >= b:
+    def note(t, pitch, gain, dur, pan, voice):
+        start = round(t * RATE)
+        stop = min(len(mix), start + round(dur * RATE))
+        if start >= stop:
             return
-        x = np.arange(b - a) / RATE
-        phase = np.pi * 2 * x * pitch
-        if kind == "bell":
-            val = (
-                np.sin(phase)
-                + 0.35 * np.sin(phase * 2.005) * np.exp(-10 * x)
-                + 0.16 * np.sin(phase * 4.01) * np.exp(-25 * x)
-            )
-        elif kind == "drop":
-            val = np.sin(phase * (1 - 0.21 * np.exp(-x * 58))) + 0.16 * np.sin(
-                phase * 2.01
-            )
-        elif kind == "air":
-            val = np.convolve(rng.normal(size=b - a), np.ones(32) / 6, "same")
-            val *= np.sin(x / dur * np.pi) ** 2
-        elif kind == "drum":
-            val = np.sin(phase + 2 * (1 - np.exp(-42 * x))) + 0.16 * np.sin(
-                phase * 2.01
-            )
+        x = np.arange(stop - start) / RATE
+        phase = 2 * np.pi * pitch * x
+        attack = 0.0012
+        if voice == "string":
+            # A small pitch bend at the pick, then an open string ringing out.
+            phase += 0.23 * (1 - np.exp(-62 * x))
+            tone = np.sin(phase) + 0.28 * np.sin(phase * 1.004)
+            tone += 0.47 * np.sin(phase * 2.001) * np.exp(-4 * x)
+            tone += 0.24 * np.sin(phase * 3.01) * np.exp(-9 * x)
+            attack = 0.006
+        elif voice == "silk":
+            tone = np.sin(phase) + 0.48 * np.sin(phase * 1.006)
+            tone += 0.33 * np.sin(2 * phase + 0.23 * np.sin(14 * x))
+            attack = 0.37
+        elif voice == "porcelain":
+            tone = np.sin(phase) + 0.36 * np.sin(phase * 2.47) * np.exp(-18 * x)
+            tone += 0.14 * np.sin(phase * 3.88) * np.exp(-42 * x)
+        elif voice == "drop":
+            tone = np.sin(phase - 14 * (1 - np.exp(-86 * x)))
+            tone += 0.21 * np.sin(phase * 2.01) * np.exp(-30 * x)
+        elif voice == "drum":
+            tone = np.sin(phase + 4 * (1 - np.exp(-48 * x)))
+            tone += 0.27 * np.sin(phase * 2.07) * np.exp(-12 * x)
         else:
-            val = np.sin(phase) + 0.27 * np.sin(phase * 2.72) * np.exp(-x * 42)
-            val += 0.16 * rng.normal(size=b - a) * np.exp(-x * 110)
-        env = np.minimum(1, x / 0.0025) * np.minimum(
-            1, (b - a - x * RATE) / (0.02 * RATE)
-        )
-        if kind != "air":
-            env *= np.exp(-5 * x / dur)
-        mix[a:b] += (
-            level * (val * env)[:, None] * np.array([1 - 0.49 * side, 1 + 0.49 * side])
-        )
+            # Short paper scuff over a wooden shell. The narrow pulse makes
+            # a soft same-team touch distinct from the deeper knock at a wall.
+            tone = np.sin(phase) + 0.34 * np.sin(phase * 2.72) * np.exp(-42 * x)
+            noise = rng.normal(size=len(x))
+            tone += 0.33 * (noise + np.roll(noise, 1)) * np.exp(-136 * x)
+        release = np.minimum(1, (stop - start - x * RATE) / (0.018 * RATE))
+        env = np.minimum(1, x / attack) * np.exp(-4.3 * x / dur) * release
+        angle = (1 + pan) * np.pi / 4
+        stereo = np.array([np.cos(angle), np.sin(angle)])
+        mix[start:stop] += (gain * tone * env)[:, None] * stereo
 
-    for j, t in enumerate(np.arange(0.09, finish - 0.2, 1.35)):
-        note(t, [146.83, 110, 98, 110][j % 4], 0.16, 2.05, 0, "bell")
-        note(t + 0.38, [293.66, 329.63, 392, 440][j % 4], 0.07, 1.2, 0.3, "bell")
-    note(0, 587.33, 0.29, 1.16, 0, "bell")
-    note(FLIP - 0.78, 210, 0.092, 1.7, 0, "air")
-    note(FLIP, 77, 0.48, 1.32, 0, "drum")
-    for j, p in enumerate([293.66, 392, 440, 587.33, 880]):
-        note(FLIP - 0.28 + j * 0.118, p, 0.135, 0.91, -0.7 + j * 0.29, "bell")
-    last = [-1] * 4
-    for t, p, k, impact in events:
-        if t - last[k] < (0.112 if k < 0 else 0.082) or t > finish + 0.02:
+    # A pentatonic phrase, with space between the upper notes for the impacts.
+    beat = 0.42
+    roots = (146.83, 110, 130.81, 98)
+    melody = (440, 392, 293.66, 261.63, 392, 523.25, 587.33, 440)
+    for bar, t in enumerate(np.arange(0, finish - 0.32, 4 * beat)):
+        root = roots[bar % len(roots)]
+        note(t, root, 0.23, 3.8, 0.05, "silk")
+        note(t, root * 2, 0.15, 1.9, -0.24, "string")
+        note(t + 0.028, melody[bar % 8], 0.15, 1.5, 0.26, "string")
+        if t + 2.5 * beat < finish - 0.4:
+            note(t + 2.5 * beat, melody[(bar + 1) % 8], 0.09, 1.2, -0.15, "string")
+
+    # Keep the strongest contact of each material in a short cluster.
+    # Its onset and position always come from the corresponding real hit.
+    materials = {
+        -3: ("paper", 710, 0.057, 0.060),
+        -2: ("porcelain", 587.33, 0.41, 0.167),
+        -1: ("wood", 231, 0.117, 0.185),
+        0: ("drum", 146.83, 0.25, 0.254),
+        1: ("drop", 659.26, 0.19, 0.197),
+        2: ("wood", 392, 0.153, 0.224),
+    }
+    clusters = {}
+    for hit in events:
+        t, _, kind, speed = hit
+        if t > finish + 0.02:
             continue
-        last[k] = t
-        amp = min(0.29, 0.10 + 0.00034 * impact)
-        pan = p.real / 450
-        if k < 0:
-            note(t, 205 + pan * 24, 0.62 * amp, 0.093, pan)
-        elif k == 0:
-            note(t, 147, amp, 0.32, pan, "drum")
-        elif k == 1:
-            note(t, 587, amp, 0.245, pan, "drop")
-        else:
-            note(t, 440, amp, 0.19, pan)
-    for j, p in enumerate([146.83, 293.66, 440, 587.33, 880]):
-        note(finish + j * 0.089, p, 0.36 - j * 0.03, 1.94, j * 0.18 - 0.35, "bell")
-    mix[-6600:] *= np.linspace(1, 0, 6600)[:, None]
-    mix = np.tanh(mix * 1.13 / max(0.3, np.max(np.abs(mix))))
+        key = kind, int(t / (0.092 if kind < 0 else 0.061))
+        if key not in clusters or speed > clusters[key][3]:
+            clusters[key] = hit
+    for t, p, kind, speed in clusters.values():
+        voice, pitch, dur, level = materials[kind]
+        strength = min(1, max(0, speed / 1350)) ** 0.55
+        pitch *= 1 + rng.uniform(-0.013, 0.013)
+        if kind in (-3, -1):
+            pitch *= 1.17 - 0.3 * strength
+        pan = np.clip(p.real / 590, -0.82, 0.82)
+        note(t, pitch, level * (0.18 + 0.82 * strength), dur, pan, voice)
+
+    note(finish, 146.83, 0.30, 2.7, 0, "silk")
+    for j, pitch in enumerate((146.83, 220, 293.66, 440, 587.33)):
+        note(finish + j * 0.081, pitch, 0.182, 2.13, j * 0.13 - 0.26, "string")
+
+    # Quiet cross-channel reflections place the contacts in one small room.
+    for delay, amount in ((0.029, 0.114), (0.047, 0.078), (0.079, 0.05)):
+        n = round(RATE * delay)
+        mix[n:] += amount * mix[:-n, ::-1]
+    fade = min(14400, len(mix))
+    mix[-fade:] *= np.linspace(1, 0, fade)[:, None]
+    rms = np.sqrt(np.mean(mix**2))
+    mix = 0.77 * np.tanh(mix * (0.212 / max(0.001, rms)))
     with wave.open(str(path), "wb") as fp:
         fp.setparams((2, 2, RATE, 0, "NONE", "not compressed"))
         fp.writeframes((32760 * mix).astype("<i2").tobytes())

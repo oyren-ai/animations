@@ -2,8 +2,8 @@
   "slug": "ink-reversal",
   "id": "InkReversal",
   "renderer": "python",
-  "seed": 23,
+  "seed": 200,
   "title": "Ink Reversal",
-  "remix": "Move the moment gravity flips.",
-  "caption": "Six flames, six drops and six leaves. Would you change your pick when gravity flips?"
+  "remix": "Change the spin of the drum.",
+  "caption": "Six pieces. One paddle spinning the wrong way. Who wins?"
 }
